@@ -153,6 +153,26 @@ class Job(Base):
         nullable=False
     )
 
+    difficulty: Mapped[str] = mapped_column(
+        String(20),
+        default="progressive",
+        server_default="progressive",
+        nullable=False,
+    )
+
+
+    focus_topics: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+
+    custom_prompt: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+
     error_message: Mapped[str | None] = mapped_column(
         Text,
         nullable=True

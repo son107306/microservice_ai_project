@@ -75,7 +75,7 @@ services:
     build:
       context: .
       dockerfile: worker/Dockerfile
-    container_name: quiz-worker-service
+    command: ["celery", "-A", "worker.tasks", "worker", "--loglevel=info", "--concurrency=2"]
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-quiz_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-quiz_db}
       CELERY_BROKER_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672//

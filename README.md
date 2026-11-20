@@ -1,7 +1,7 @@
 # HỆ THỐNG SINH CÂU HỎI TRẮC NGHIỆM TỪ TÀI LIỆU THEO KIẾN TRÚC MICROSERVICES
 
 > **Project 1 — Đại học Bách khoa Hà Nội**\
-> **Trạng thái tài liệu:** Cập nhật kết quả triển khai và kiểm chứng đến hết Tuần 5 (07/11–13/11/2026). Đây là trạng thái kỹ thuật đã ghi nhận, **chưa phải tuyên bố hoàn tất toàn bộ đồ án**.
+> **Trạng thái tài liệu:** Cập nhật tiến độ đến hết Tuần 6 (14/11–20/11/2026). Phân biệt rõ kết quả đã kiểm chứng và hạng mục chưa nghiệm thu; **chưa phải tuyên bố hoàn tất toàn bộ đồ án**.
 
 ## 1. Thông tin học phần
 
@@ -17,7 +17,7 @@
 
 Dự án xây dựng hệ thống tạo câu hỏi trắc nghiệm từ tài liệu học tập. Các tác vụ gọi LLM có thể kéo dài nên hệ thống **không chờ xử lý AI ngay trong HTTP request tạo Job**. Job Service tiếp nhận yêu cầu, trả mã Job; RabbitMQ phân phối tác vụ cho Celery Worker; kết quả được lưu trong PostgreSQL và truy xuất thông qua Core Service.
 
-**Phạm vi MVP theo đề cương:** tài liệu PDF có lớp văn bản, không bao gồm OCR cho PDF scan. Bộ tiền xử lý đã có hỗ trợ DOCX và PPTX ở mức triển khai đã ghi nhận, nhưng kiểm thử E2E Tuần 5 dưới đây được thực hiện bằng **một PDF 7 trang**. Chưa có bằng chứng kiểm thử tải đồng thời 10/20/40 Job hoặc triển khai giao diện React hoàn chỉnh trong Tuần 5.
+**Phạm vi MVP theo đề cương:** tài liệu PDF có lớp văn bản, không bao gồm OCR cho PDF scan. Bộ tiền xử lý đã có hỗ trợ DOCX và PPTX ở mức triển khai đã ghi nhận, nhưng kiểm thử E2E Tuần 5 dưới đây được thực hiện bằng **một PDF 7 trang**. Tại thời điểm kết thúc Tuần 5, chưa có bằng chứng kiểm thử tải 10/20/40 Job hoặc giao diện React; các công việc này được triển khai trong Tuần 6 (xem Mục 12).
 
 ### Công nghệ
 
@@ -32,7 +32,7 @@ Dự án xây dựng hệ thống tạo câu hỏi trắc nghiệm từ tài li�
 | Tích hợp AI | LLM Adapter: Gemini, DeepSeek, OpenAI, Mock |
 | Xác thực dữ liệu | Pydantic |
 | Triển khai dịch vụ | Docker, Docker Compose |
-| Định hướng giao diện/đo tải | React, Locust (không tuyên bố đã hoàn tất trong Tuần 5) |
+| Giao diện và đo tải | React + Vite (Tuần 6), Locust (Tuần 6) |
 
 ## 3. Tiến độ phát triển dự án
 
@@ -56,7 +56,7 @@ Dự án xây dựng hệ thống tạo câu hỏi trắc nghiệm từ tài li�
 - Tích hợp RabbitMQ và Celery Worker; triển khai luồng tạo Job → hàng đợi → Worker → PostgreSQL → Core API.
 - Tạo các model `Document`, `Job`, `Quiz`, `Question` với SQLAlchemy ORM; sử dụng Alembic quản lý schema.
 - Bổ sung xử lý transaction rollback, ACK và các biện pháp hạn chế ghi trùng ở mức đã triển khai.
-- **Cập nhật trạng thái mới nhất (Tuần 5):** Alembic `current` đã ghi nhận `98e0bbb3ce26 (head)`; bảng dữ liệu và các ràng buộc đã được kiểm tra. Không cần chạy lại migration chỉ để làm theo README.
+- `98e0bbb3ce26` là mốc Alembic đã kiểm chứng của Tuần 5. Migration Tuần 6 nối tiếp từ revision này.
 - Báo cáo Tuần 4 từng nêu “retry tối đa 3 lần” cho Worker; cấu hình thực tế cập nhật ở Tuần 5 là **Celery `max_retries=0`**, còn retry HTTP Gemini được SDK đảm nhiệm (xem mục 8).
 
 ### Tuần 5 (07/11/2026 – 13/11/2026): PDF nhiều trang, Chunking và Gemini E2E
@@ -68,6 +68,15 @@ Dự án xây dựng hệ thống tạo câu hỏi trắc nghiệm từ tài li�
 - Chạy E2E thành công với **Mock** và **Gemini thật (`gemini-3.5-flash`)**; lưu và truy xuất Quiz/Questions qua Core API.
 - Quan sát Gemini gặp HTTP **504** ở một lần gọi, SDK retry rồi thành công; không nhầm thành lỗi HTTP 503 ở phép thử này.
 - Đối chiếu 5 câu hỏi sinh ra với PDF gốc; xác minh lại Job và Quiz qua API sau khi container khởi động lại.
+
+### Tuần 6 (14/11/2026 – 20/11/2026): Locust, Horizontal Scaling và React
+
+- Hoàn thành kiểm thử Mock tải đồng thời 10/20/40 Job bằng Locust và so sánh kịch bản 40 Job với 1 và 2 Worker.
+- Với 40 Job, throughput tăng từ **1,852 lên 3,571 Quiz/s** (+92,8%) khi mở rộng từ 1 lên 2 Worker; E2E P95 giảm khoảng **45,7%**.
+- Tạo **một giao diện React + Vite** thống nhất: tải tài liệu, tạo Job, polling, làm Quiz và chấm điểm; xác minh end-to-end với Mock trên website.
+- Bổ sung cấu hình độ khó, chủ đề trọng tâm và prompt tùy chỉnh vào Job Service/Database; migration lên `b72c941a60e8 (head)`; xác minh Job lưu và đọc lại cấu hình.
+- Đã kiểm thử độc lập Groq API; Gemini gặp 503 và đã chuẩn bị xử lý retry, tuy nhiên tích hợp Groq E2E, retry 503 và kiểm định chất lượng Quiz **chưa được nghiệm thu đầy đủ**.
+- Chi tiết và minh chứng xem **Mục 12 – Tổng kết Tuần 6**.
 
 ## 4. Kiến trúc và cấu trúc mã nguồn
 
@@ -107,6 +116,8 @@ microservice-project/
 ├── worker/               # Celery task: worker.tasks.process_quiz_generation
 ├── shared/               # Models và kết nối PostgreSQL
 ├── alembic/              # Migration/schema
+├── frontend/             # React + Vite (Tuần 6)
+├── load_tests/           # Locust benchmark (Tuần 6)
 ├── test_files/           # Tài liệu thử nghiệm nội bộ
 ├── preprocessor.py       # Trích xuất, chuẩn hóa tài liệu
 ├── chunking.py           # Chia đoạn có overlap
@@ -131,6 +142,8 @@ Sơ đồ trên tập trung vào các tệp được nhắc trong báo cáo/bàn
 
 Swagger: `http://localhost:8001/docs` và `http://localhost:8002/docs`.
 
+`POST /api/v1/jobs` nhận query parameters `document_id`, `provider`, `model_name`, `question_count` (1–50), `difficulty` (`progressive/easy/medium/hard`), `focus_topics` (tối đa 500 ký tự) và `custom_prompt` (tối đa 2.000 ký tự). Job Service trả `202` cùng `job_id`. Khi Job hoàn tất, API trạng thái trả `quiz_id` để lấy kết quả từ Core Service.
+
 > **Lưu ý:** Một số endpoint `/health` có thể trả HTTP 404 trong trạng thái bàn giao Tuần 5. Không dùng kết quả 404 tại `/health` làm bằng chứng duy nhất kết luận container hoặc service ngừng hoạt động; nên đối chiếu với `docker compose ps -a`, `/docs` và endpoint thực tế.
 
 ## 6. Hướng dẫn chạy và kiểm tra (Windows PowerShell)
@@ -138,23 +151,17 @@ Swagger: `http://localhost:8001/docs` và `http://localhost:8002/docs`.
 ### Yêu cầu
 
 - Windows, PowerShell, Docker Desktop có Docker Compose.
-- Python virtual environment (`.venv`) nếu cần thực thi lệnh Python ngoài container.
-- Cấu hình môi trường hiện có phải hợp lệ. **Không công khai API key, mật khẩu, `.env` hoặc chuỗi kết nối thực.**
+- Node.js tương thích với Vite (`^20.19.0` hoặc `>=22.12.0`) và npm cho frontend. Python dùng để chạy Locust hoặc các kiểm tra cục bộ.
+- `.env` ở thư mục gốc có `POSTGRES_PASSWORD`, `RABBITMQ_USER` và `RABBITMQ_PASSWORD`. Cấu hình `GEMINI_API_KEY` khi dùng Gemini. Giữ API key và mật khẩu ở backend.
 
 ### Chạy hệ thống đang có
 
 ```powershell
-# Từ thư mục dự án thực tế của bạn
-cd C:\Users\ADMIN\microservice-project
-
-# Khởi động lại các service theo cấu hình hiện tại, không ép build lại
-docker compose up -d
-
-# Xem các container, bao gồm container đã dừng
-docker compose ps -a
-
-# Nếu cần xem log Worker (không chỉnh sửa dữ liệu)
-docker compose logs --tail=50 worker-service
+# Chạy tại thư mục gốc sau khi Docker Desktop đã khởi động
+docker compose up -d --build core-service
+docker compose exec -T core-service alembic upgrade head
+docker compose up -d --build job-service worker-service
+docker compose ps
 ```
 
 Không dùng `docker compose down -v` để khắc phục lỗi thông thường vì có thể xóa volume chứa dữ liệu. Không tự đổi số worker, migration hoặc các giá trị trong `.env` để chạy lại phép thử cũ.
@@ -182,7 +189,7 @@ Nếu PowerShell hiển thị dấu tiếng Việt sai nhưng JSON mở trong VS
 
 ### Database/Alembic
 
-Phiên bản đã ghi nhận: `98e0bbb3ce26 (head)`. Chỉ kiểm tra trạng thái khi cần, **không tự ý `alembic upgrade head` hoặc chỉnh sửa schema** nếu không có migration mới được chủ động duyệt.
+Kiểm tra schema bằng `docker compose exec -T core-service alembic current`. Mốc Tuần 5 là `98e0bbb3ce26` và mốc Tuần 6 là `b72c941a60e8 (head)`.
 
 ## 7. Kết quả Baseline — tham chiếu từ README trước Tuần 5
 
@@ -199,7 +206,7 @@ Các số liệu này được **giữ để bảo toàn lịch sử README**. B
 ## 8. Kết quả kiểm thử End-to-End — Tuần 5
 
 **Tài liệu:** `Giải_đề_cuối_kì_Đại_số_2023_1.pdf` (PDF có lớp văn bản, 7 trang, 268.906 byte).\
-**Trích xuất:** 9.397 ký tự; phân bố theo trang `[1464, 1198, 1449, 1510, 1586, 1535, 655]`.\
+**Trích xuất:** 9.397 ký tự thô theo trang `[1464, 1198, 1449, 1510, 1586, 1535, 655]`, 9.500 ký tự sau tiền xử lý.\
 **Chunking:** `chunk_size=5000`, `overlap=300`, tổng cộng **2 chunks**.
 
 | Chỉ số | Mock | Gemini |
@@ -225,7 +232,7 @@ Các số liệu này được **giữ để bảo toàn lịch sử README**. B
 - Celery task: `worker.tasks.process_quiz_generation` với `max_retries=0` (không retry toàn bộ task bằng Celery).
 - Gemini SDK có `HttpRetryOptions`: `attempts=2` (tính cả lần thử đầu), `initial_delay=1.0`, `max_delay=4.0`, `exp_base=2.0`, `jitter=1.0`; retry các mã HTTP `[408, 429, 500, 502, 503, 504]` theo cấu hình SDK.
 - Trong Job Gemini đã ghi nhận **HTTP 504**, SDK thử lại, sau đó nhận HTTP 200 và Job hoàn thành.
-- Worker đang dùng `concurrency=20` (prefork), late ACK, reject worker lost, prefetch multiplier bằng 1 và logic rollback/giảm trùng lặp ở mức đã triển khai.
+- Lượt chạy Tuần 5 dùng Worker prefork với `concurrency=20`. Cấu hình Compose Tuần 6 đặt `concurrency=2` mỗi container để đo khi scale. Worker dùng late ACK, reject worker lost và prefetch multiplier bằng 1.
 - **Chưa có persistence tiến độ từng chunk để resume độc lập** khi Worker bị gián đoạn. Chưa có bằng chứng kiểm thử đầy đủ các kịch bản Worker chết, mất RabbitMQ hoặc lỗi DB trong Tuần 5.
 
 ### Xác minh dữ liệu sau khi các container khởi động lại
@@ -257,20 +264,116 @@ Các số liệu này được **giữ để bảo toàn lịch sử README**. B
 
 Kết luận **5/5 đáp án đúng trong bộ mẫu đã kiểm chứng**, không suy ra độ chính xác 100% trên các tài liệu hoặc Job khác.
 
-## 10. Giới hạn và công việc chưa thực hiện
+## 10. Giới hạn ghi nhận đến cuối Tuần 5 (lưu lịch sử)
 
 - **Chưa OCR:** PDF scan không có lớp văn bản chưa được hỗ trợ trong MVP.
-- **Chưa có kiểm thử tải đồng thời** 10/20/40 Job và so sánh 1/2/4 worker; đây không phải kết quả đã hoàn thành trong Tuần 5.
+- **Ở cuối Tuần 5 chưa có số liệu Locust** 10/20/40 Job; Tuần 6 đã bổ sung kiểm thử 1 và 2 Worker (chưa kiểm thử 4 Worker), xem Mục 12.
 - **Chưa chứng minh toàn diện lỗi hạ tầng**: dừng Worker giữa Job, mất RabbitMQ/DB và khôi phục từng chunk.
 - **Chất lượng câu hỏi** cần được cải tiến để tự chứa dữ kiện gốc, hạn chế trùng lặp ngữ nghĩa và tăng tính chặt chẽ của lời giải.
 - **Thời gian LLM** phụ thuộc nhà cung cấp, hạn mức và độ dài ngữ cảnh; một lần đo 105 giây không đủ để kết luận hiệu năng tổng quát.
-- **React, MinIO, Locust** thuộc thiết kế/lộ trình nhưng README này không khẳng định đã triển khai đầy đủ hay kiểm thử E2E trong Tuần 5.
+- **React và Locust** chưa hoàn thiện trong Tuần 5 nhưng đã có kết quả triển khai/kiểm thử ở Tuần 6; **MinIO** chưa được xác nhận triển khai.
 
-## 11. Định hướng sau Tuần 5
+## 11. Định hướng ghi nhận sau Tuần 5 (lưu lịch sử)
 
-Chỉ chuyển sang các bước tiếp theo khi Tuần 5 được xác nhận hoàn tất. Theo đề cương, các bước sau dự kiến tập trung vào kiểm thử tải Mock bằng Locust, phân tích khả năng chịu tải, đánh giá cấu hình Worker, bổ sung kịch bản lỗi và đo metric. **Các mục này là định hướng, chưa phải kết quả đã triển khai.**
+Kế hoạch tại thời điểm cuối Tuần 5 tập trung vào kiểm thử tải Mock bằng Locust, phân tích khả năng chịu tải, đánh giá cấu hình Worker, bổ sung kịch bản lỗi và đo metric. **Đây là định hướng được ghi nhận ở thời điểm kết thúc Tuần 5; kết quả triển khai thực tế Tuần 6 được tổng hợp ở Mục 12.**
 
-## 12. Tài liệu tham khảo
+## 12. Tổng kết Tuần 6 (14/11–20/11/2026): Locust, Scaling, React và cấu hình Quiz
+
+> **Phạm vi:** Tổng kết công việc đã thực hiện trong Tuần 6. Phân biệt rõ phép thử đã xác minh, chức năng đã tích hợp và hạng mục chưa nghiệm thu. Đây là báo cáo tiến độ, **không phải khẳng định hệ thống đã hoàn tất**.
+
+### 12.1. Mục tiêu và kết quả
+
+| Hạng mục | Trạng thái đến cuối Tuần 6 | Bằng chứng/ghi chú |
+|---|---|---|
+| Chạy tải Mock bằng Locust với 10/20/40 Job | **Đã kiểm chứng** | 70/70 Job hoàn thành trong ba kịch bản 1 Worker; không có HTTP failure trong số liệu được ghi nhận |
+| Đánh giá horizontal scaling từ 1 lên 2 Celery Worker | **Đã kiểm chứng** | 40/40 Job hoàn thành với 2 Worker; cả hai Worker có dấu vết nhận và xử lý task |
+| Frontend React + Vite duy nhất, kết nối hai service | **Đã chạy** | Vite cổng 5173, proxy Core :8001 và Job :8002; kiểm tra proxy Job trả 400 do UUID cố ý không hợp lệ |
+| Upload tài liệu → tạo Job → polling → nhận Quiz trên Web | **Đã được người thực hiện xác nhận chạy thành công** | Luồng E2E với Mock; UI có chọn số câu 5–40, làm trắc nghiệm, chấm điểm và hiển thị lời giải |
+| Lưu cấu hình độ khó/chủ đề/prompt của Job | **Đã kiểm chứng** | Alembic `b72c941a60e8 (head)`; Job thử nghiệm `completed` với `difficulty=hard`, `focus_topics=matrix`, `custom_prompt=calculation` |
+| Truyền cấu hình từ giao diện đến Worker/LLM Adapter | **Đã chỉnh sửa mã và giao diện đã chạy** | Chưa có đánh giá độc lập chứng minh mức khó/chủ đề thực tế được LLM đáp ứng |
+| Xử lý retry 503 của Gemini | **Đã đề xuất/cung cấp bản sửa** | Cần xác minh bản sửa đã được áp dụng và kiểm thử các nhánh `retrying`, `completed`, `failed` trên hệ thống thực |
+| Groq `openai/gpt-oss-20b` | **API độc lập đã gọi thành công** | Chưa coi là tích hợp E2E được kiểm chứng qua Worker/React; mẫu toán do model sinh có **đáp án sai** |
+| OCR, đăng nhập/phân quyền, lưu lịch sử người dùng, Quality Gate | **Chưa hoàn thiện** | Chuyển sang giai đoạn tiếp theo; không công bố là chức năng đã nghiệm thu |
+
+### 12.2. Kiểm thử tải Locust (Mock Provider)
+
+Các kịch bản dùng cùng một PDF có lớp văn bản, 5 câu mỗi Job và cùng `concurrency=2` mỗi container Worker. Mỗi user Locust gửi một Job, rồi hỏi trạng thái mỗi 0,5 giây. E2E P95 tính từ lúc gửi đến khi Locust thấy `completed`. Bảng ghi một lượt đo cho mỗi cấu hình và tổng cộng 110 Job Mock hoàn tất.
+
+| Worker | Số Job | HTTP 202 / Completed | POST P95 (ms) | E2E P95 (ms) | Cửa sổ quan sát (s) | Throughput (Quiz/s) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 10 | 10 / 10 | 254,59 | 5.992,76 | 6,006 | 1,665 |
+| 1 | 20 | 20 / 20 | 240,06 | 10.693,23 | 10,722 | 1,865 |
+| 1 | 40 | 40 / 40 | 511,65 | 20.546,94 | 21,595 | 1,852 |
+| 2 | 40 | 40 / 40 | 458,38 | 11.147,86 | 11,203 | 3,571 |
+
+**Đối chiếu tại mức 40 Job:** throughput tăng từ 1,852 lên 3,571 Quiz/s (**khoảng +92,8%**), còn E2E P95 giảm từ 20.546,94 xuống 11.147,86 ms (**khoảng −45,7%**). Không ghi nhận HTTP failure trong các lần chạy được tổng hợp. Kết quả hỗ trợ nhận định hệ thống hưởng lợi từ horizontal scaling trong **điều kiện thử nghiệm này**, chưa đủ để dự báo hiệu năng ở tải thực tế hay khẳng định mở rộng tuyến tính ở mọi mức tải.
+
+- Kịch bản thử tải nằm trong [`load_tests/locustfile_tuan6.py`](load_tests/locustfile_tuan6.py). Đặt `QUIZ_DOCUMENT_ID` bằng ID của PDF đã tải lên và `QUIZ_RUN_DIR` bằng thư mục kết quả mới cho mỗi lượt.
+- Minh chứng kết quả đã nén trên máy phát triển thành `test_outputs/week6_evidence_20261119-002633.zip` (30 file được đối chiếu trước khi dọn 5 thư mục kết quả). **Không đưa archive, CSV/log nhạy cảm hoặc file backup lên Git**.
+- Cấu hình Week 6 cho `worker-service` bỏ `container_name` để cho phép `docker compose up -d --scale worker-service=2`, và dùng Celery concurrency 2 trên mỗi instance. Kiểm tra lại cấu hình Compose thực tế trước khi tái chạy benchmark.
+
+Ví dụ chạy lại lượt 10 Job với một Worker từ thư mục gốc. Dùng Python đã cài Locust và thay giá trị `QUIZ_DOCUMENT_ID` bằng `document_id` từ API upload.
+
+```powershell
+docker compose up -d --no-deps --scale worker-service=1 worker-service
+$env:QUIZ_DOCUMENT_ID = '<document_id>'
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
+$env:QUIZ_RUN_DIR = (New-Item -ItemType Directory -Path ".\test_outputs\week6\w1_n10_$stamp" -Force).FullName
+python -m locust -f .\load_tests\locustfile_tuan6.py --headless --host http://localhost:8002 -u 10 -r 10 --run-time 3m --csv "$env:QUIZ_RUN_DIR\locust"
+```
+
+### 12.3. Frontend React thống nhất
+
+- Tạo ứng dụng React sử dụng Vite; truy cập `http://localhost:5173/`.
+- Chỉ dùng **một ứng dụng frontend**, không tách Core Service và Job Service thành hai website.
+- Vite proxy ánh xạ `/api/v1/documents` và `/api/v1/quizzes` sang Core Service `:8001`, `/api/v1/jobs` sang Job Service `:8002`.
+- Giao diện MVP hỗ trợ chọn/kéo thả file PDF/DOCX/PPTX (giới hạn upload 10 MB), chọn 5–40 câu, theo dõi `queued`/`processing`/`completed`/`failed`, hiển thị Quiz, làm bài, chấm điểm và lời giải.
+- Bảng số câu đánh dấu câu đã trả lời, hỗ trợ nhảy tới một câu và cuộn đến câu trống đầu tiên khi nộp thiếu.
+- Biểu mẫu mặc định dùng Mock. Khi chọn Gemini, frontend gửi model `gemini-3.8-flash` và Worker dùng API key từ môi trường backend.
+- Có các trường cấu hình độ khó (`progressive`, `easy`, `medium`, `hard`), nội dung trọng tâm và prompt tùy chỉnh; nếu bỏ trống sẽ dùng cấu hình mặc định. Chưa kết luận AI thực tế luôn đáp ứng độ khó hoặc tính đúng đắn.
+- Giao diện đã chạy và tạo Quiz qua Mock theo xác nhận của người thực hiện; thiết kế hiện tại là bản MVP và sẽ tiếp tục cải thiện.
+
+### 12.4. Job Service, PostgreSQL và migration
+
+- Thêm ba cột trong bảng `jobs`: `difficulty` (mặc định `progressive`), `focus_topics` (nullable), `custom_prompt` (nullable).
+- Tạo migration `b72c941a60e8_add_job_quiz_options.py`, từ revision `98e0bbb3ce26`; đã chạy `alembic upgrade head` thành công và đối chiếu `alembic current` = `b72c941a60e8 (head)`.
+- Đã sao lưu PostgreSQL trước migration: `test_outputs/week6/backups/quiz_before_options.dump` (35.168 byte, chỉ giữ nội bộ).
+- Job Service nhận và trả các trường mới. Ví dụ xác nhận: Job `4c151d52-8d3d-4556-9c1c-1979e154833f`, trạng thái `completed`, cấu hình `hard / matrix / calculation`, Quiz ID `755ceea4-6646-4be7-a0ad-b1284329924c`.
+- API vẫn duy trì chế độ mặc định để các lời gọi không có cấu hình mới không phải thay đổi.
+
+### 12.5. Thử nghiệm nhà cung cấp AI và các vấn đề phát hiện
+
+- Gemini đã xuất hiện HTTP 503 `UNAVAILABLE` do nhu cầu cao. Đã thiết kế hướng xử lý retry giới hạn bằng backoff/jitter và trạng thái thân thiện với người dùng; **cần nghiệm thu thực tế** trước khi tuyên bố tính năng retry/fallback hoàn tất.
+- SDK Gemini hiện thử tối đa hai lần gọi cho mỗi lượt, tính cả lần đầu. Celery vẫn đặt `max_retries=0`, nên cơ chế `retrying` cho toàn Job còn ở mức đề xuất.
+- OpenAI trả `200` khi truy vấn thông tin `gpt-4o-mini`. Lần thử sinh một câu từ terminal trả `429 credit_balance_exhausted`, nên chưa có kết quả sinh Quiz qua OpenAI ở lần thử này.
+- Thử nghiệm **Groq API độc lập** bằng OpenAI SDK với `base_url=https://api.groq.com/openai/v1`, model `openai/gpt-oss-20b`: request thành công và trả câu hỏi có lời giải. Tuy nhiên model đã đưa một bài tính định thức có đáp án sai (định thức đúng là `-24` nhưng chọn `1`). Trường hợp này được giữ làm dữ liệu phản ví dụ kiểm thử cho Tuần 7.
+- Chưa có bằng chứng xác nhận **tích hợp Groq E2E qua React/Celery** hoặc hệ thống tự động kiểm định tính đúng đắn toán học. Không coi output có JSON hợp lệ là đạt chất lượng học thuật.
+
+### 12.6. Chạy lại hệ thống và kiểm tra cơ bản
+
+```powershell
+# Sau khi chạy backend theo Mục 6, mở terminal tại thư mục gốc
+cd frontend
+npm.cmd ci
+npm.cmd run lint
+npm.cmd run build
+npm.cmd run dev
+# Mở http://localhost:5173/
+```
+
+Các đầu mối: Core API `http://localhost:8001/docs`, Job API `http://localhost:8002/docs`, RabbitMQ Management `http://localhost:15672`. Không chạy `docker compose down -v` chỉ để sửa lỗi thường gặp vì có nguy cơ mất dữ liệu.
+
+### 12.7. Chuyển tiếp Tuần 7 – chưa triển khai
+
+**Ưu tiên:** `Quiz Quality Assurance` (Quality Gate) trước khi mở rộng thêm tính năng. Các đầu việc dự kiến: đánh giá cấu trúc, độ chính xác đáp án và lời giải, đối chiếu với tài liệu nguồn, xác minh toán học bằng SymPy khi phù hợp, đánh giá ngữ nghĩa có giới hạn bằng LLM, sinh lại câu không đạt, lưu báo cáo chất lượng và xây tập câu hỏi có đáp án chuẩn để đo chất lượng thực tế.
+
+Tiêu chuẩn đề xuất ban đầu: thang 100 điểm với nhóm tiêu chí tính chính xác (30), bám nguồn (25), đủ dữ kiện (15), giải thích (10), phương án nhiễu (10), độ khó (5) và đa dạng/không trùng (5). Ngưỡng mục tiêu 85/100 **chỉ mang tính thiết kế**; các lỗi nghiêm trọng như đáp án sai hoặc thiếu dữ kiện vẫn phải bị loại bất kể điểm tổng.
+
+Các hạng mục khác còn lại: hoàn thiện OCR cho PDF scan/hình/đồ thị, đăng nhập và phân quyền, lịch sử Quiz, cải thiện giao diện React, xác thực retry 503 và tích hợp nhà cung cấp AI thay thế. **Không tự động chuyển trạng thái sang Tuần 7 khi chưa có xác nhận triển khai.**
+
+---
+
+## 13. Tài liệu tham khảo
 
 - FastAPI: https://fastapi.tiangolo.com/
 - SQLAlchemy: https://www.sqlalchemy.org/
@@ -280,8 +383,12 @@ Chỉ chuyển sang các bước tiếp theo khi Tuần 5 được xác nhận h
 - Celery: https://docs.celeryq.dev/
 - Docker Compose: https://docs.docker.com/compose/
 - Google Gemini API: https://ai.google.dev/gemini-api/docs
+- Vite: https://vite.dev/guide/
+- React: https://react.dev/
+- Locust: https://docs.locust.io/
+- Groq API: https://console.groq.com/docs/overview
 
 ---
 
 *Project 1 — Nguyễn Văn Sơn — IT1-03-K69 — Đại học Bách khoa Hà Nội*\
-*Cập nhật tài liệu đến 13/11/2026; chỉ phản ánh các hạng mục có bằng chứng trong báo cáo, bàn giao và kết quả kiểm tra đã cung cấp.*
+*Cập nhật tài liệu đến 20/11/2026; giữ nguyên bằng chứng lịch sử Tuần 5 và bổ sung kết quả Tuần 6 theo mức độ đã nghiệm thu.*
