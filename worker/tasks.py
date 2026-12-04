@@ -7,6 +7,7 @@ from shared.models import Job, Quiz, Question, Document
 from preprocessor import extract_document
 from chunking import chunk_text
 from llm_adapter import MultiLLMAdapter, QuizPayload, QuizQuestion
+from quality.worker_bridge import prepare_quality, check_quality, save_quality_reports
 
 # 1. CELERY CONFIGURATION
 
@@ -202,6 +203,16 @@ def process_quiz_generation(self, job_id_str: str):
                 "Không có nội dung để tạo câu hỏi"
             )
 
+        # Quality blueprint: plan before generating questions.
+        quality_context = prepare_quality(
+            extracted_text, num_questions, difficulty,
+            focus_topics, custom_prompt, provider
+        )
+        quality_blueprint = quality_context[1]
+        generation_prompt = custom_prompt
+        if quality_blueprint is not None:
+            generation_prompt = (custom_prompt or "") + "\n" + quality_blueprint.instruction()
+
         chunk_allocations = allocate_chunks(
             chunks,
             num_questions
@@ -222,7 +233,7 @@ def process_quiz_generation(self, job_id_str: str):
                 num_questions=question_count,
                 difficulty=difficulty,
                 focus_topics=focus_topics,
-                custom_prompt=custom_prompt,
+                custom_prompt=generation_prompt,
                 question_start=question_start,
                 total_questions=num_questions,
             )
@@ -255,7 +266,7 @@ def process_quiz_generation(self, job_id_str: str):
                 num_questions=missing,
                 difficulty=difficulty,
                 focus_topics=focus_topics,
-                custom_prompt=custom_prompt,
+                custom_prompt=generation_prompt,
                 question_start=len(all_questions) + 1,
                 total_questions=num_questions,
             )
@@ -333,6 +344,18 @@ def process_quiz_generation(self, job_id_str: str):
                     f"Đáp án '{q.correct_answer}' không hợp lệ"
                 )
 
+
+        # Evaluate and regenerate rejected questions before writing any Quiz row.
+        payload, quality_reports = check_quality(
+            payload, num_questions, provider, quality_context, adapter
+        )
+        save_quality_reports(job.id, quality_reports)
+        last_quality_report = quality_reports[-1]
+        if provider == "mock":
+            if last_quality_report.status != "not_assessed":
+                raise ValueError("Quiz Mock không đạt cấu trúc.")
+        elif not last_quality_report.passed:
+            raise ValueError("Quiz chưa đạt kiểm định chất lượng; xem báo cáo nội bộ.")
 
         new_quiz = Quiz(
             job_id=job.id,

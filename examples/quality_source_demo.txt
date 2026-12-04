@@ -1,0 +1,1 @@
+Phép cộng và phép nhân số nguyên tuân theo thứ tự thực hiện phép tính. Thực hiện phép nhân trước phép cộng, trừ trường hợp có ngoặc. Định thức ma trận vuông có thể tính bằng khai triển theo hàng. Mỗi số hạng bằng phần tử nhân với phần bù đại số tương ứng. Khi khai triển theo hàng đầu, dấu của các phần bù lần lượt là dương, âm, dương.

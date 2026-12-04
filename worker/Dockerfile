@@ -7,6 +7,7 @@ COPY shared/ shared/
 COPY preprocessor.py .
 COPY chunking.py .
 COPY llm_adapter.py .
+COPY quality/ quality/
 
 
 CMD ["celery", "-A", "worker.tasks", "worker", "--loglevel=info"]

@@ -1,0 +1,55 @@
+"""Small integration API for the existing Week 6 MultiLLMAdapter and QuizPayload."""
+from .source_validator import make_blocks, retrieve
+from .blueprint_cache import cached_blueprint
+from .quality_gate import assess_and_repair, assess_mock
+from .llm_evaluator import JsonJudge
+
+
+def prepare_quality(source, count, difficulty, focus, custom_prompt, provider, judge=None):
+    if provider == "mock":
+        return None, None, None
+    blocks = make_blocks(source)
+    judge = judge or JsonJudge.from_env()
+    blueprint = cached_blueprint(blocks, count, difficulty, focus, custom_prompt, judge)
+    return blocks, blueprint, judge
+
+
+def check_quality(payload, count, provider, context, adapter, max_rounds=2):
+    if provider == "mock":
+        return payload, [assess_mock(payload, count)]
+    blocks, blueprint, judge = context
+
+    def repair(old_question, topic, difficulty, feedback):
+        candidates = retrieve(blocks, topic.name + " " + topic.quote, limit=3)
+        # Include the known source block and remove duplicate windows.
+        candidates = {b.id: b for b in candidates + [b for b in blocks if b.id == topic.block_id]}
+        text = "\n\n".join(b.text for b in candidates.values())
+        request = (blueprint.custom_prompt + "\nSinh một câu khác tự chứa dữ kiện. "
+                   + "Không lặp lại câu cũ. Lỗi cần tránh: " + "; ".join(feedback)
+                   + "\nCâu cũ: " + old_question.question)
+        result = adapter.generate(text, num_questions=1, difficulty=difficulty,
+                                  focus_topics=topic.name, custom_prompt=request,
+                                  question_start=1, total_questions=1)
+        return result["payload"].questions[0]
+
+    return assess_and_repair(payload, blocks, blueprint, judge, repair, max_rounds)
+
+
+def save_quality_reports(job_id, reports):
+    """Write an audit file atomically to the mounted local evidence directory."""
+    import json
+    import os
+    import uuid
+    from pathlib import Path
+    safe_id = str(uuid.UUID(str(job_id)))
+    directory = Path(os.getenv("QUALITY_REPORT_DIR", "test_outputs/week7/quality_reports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    target = directory / f"{safe_id}.json"
+    temp = directory / f"{safe_id}.{uuid.uuid4().hex}.tmp"
+    try:
+        temp.write_text(json.dumps([r.to_dict() for r in reports], ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(temp, target)
+    finally:
+        if temp.exists():
+            temp.unlink()
+    return target

@@ -5,6 +5,8 @@ async function request(path, options = {}) {
   const response = await fetch(`${API_BASE}${path}`, options);
 
   const data = await response.json().catch((error) => {
+    options.signal?.throwIfAborted();
+
     if (!response.ok) {
       return null;
     }
@@ -30,7 +32,7 @@ async function request(path, options = {}) {
 }
 
 
-export async function uploadDocument(file) {
+export async function uploadDocument(file, signal) {
   const formData = new FormData();
 
   formData.append('file', file);
@@ -38,6 +40,7 @@ export async function uploadDocument(file) {
   return request('/documents/upload', {
     method: 'POST',
     body: formData,
+    signal,
   });
 }
 
@@ -53,9 +56,10 @@ export async function createJob(
     focusTopics = '',
     customPrompt = '',
     provider = 'mock',
+    signal,
   } = options;
 
-  const modelName = provider === 'gemini' ? 'gemini-3.8-flash' : 'mock-llm';
+  const modelName = provider === 'gemini' ? 'gemini-3.5-flash-lite' : 'mock-llm';
 
   const params = new URLSearchParams({
     document_id: documentId,
@@ -74,14 +78,15 @@ export async function createJob(
 
   return request(`/jobs?${params.toString()}`, {
     method: 'POST',
+    signal,
   });
 }
 
 
-export async function getJob(jobId) {
-  return request(`/jobs/${encodeURIComponent(jobId)}`);
+export async function getJob(jobId, signal) {
+  return request(`/jobs/${encodeURIComponent(jobId)}`, { signal });
 }
 
-export async function getQuiz(quizId) {
-  return request(`/quizzes/${encodeURIComponent(quizId)}`);
+export async function getQuiz(quizId, signal) {
+  return request(`/quizzes/${encodeURIComponent(quizId)}`, { signal });
 }

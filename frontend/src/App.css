@@ -588,6 +588,29 @@
   line-height: 1.6;
 }
 
+.demo-file-details {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  overflow-wrap: anywhere;
+}
+
+.demo-file-remove {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #34465a;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.demo-file-remove:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .mode-info {
   display: flex;
   gap: 12px;
@@ -679,6 +702,11 @@
   flex-direction: column;
   gap: 0;
   padding-left: 3px;
+}
+
+.progress-list[hidden],
+.progress-note[hidden] {
+  display: none;
 }
 
 .progress-item {
@@ -870,6 +898,10 @@
   font-weight: 800;
   letter-spacing: 1px;
   color: #0c9c7f;
+}
+
+.quiz-tag-saved {
+  color: #805514;
 }
 
 .quiz-summary h3 {

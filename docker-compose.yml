@@ -89,6 +89,7 @@ services:
         condition: service_healthy
     volumes:
       - shared_uploads:/app/storage/uploads
+      - ./test_outputs/week7/quality_reports:/app/test_outputs/week7/quality_reports
     restart: unless-stopped
 
 volumes:

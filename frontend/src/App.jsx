@@ -1,5 +1,5 @@
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   uploadDocument,
   createJob,
@@ -14,6 +14,13 @@ const ALLOWED_TYPES = ['pdf', 'docx', 'pptx']
 const LETTERS = ['A', 'B', 'C', 'D']
 const DEFAULT_DIFFICULTY = 'progressive'
 const DEFAULT_PROVIDER = 'mock'
+const DEMO_OPEN_DELAY_MS = 2000
+const GEMINI_DEMO_WAIT_SECONDS = 20
+const PROVIDER_LABELS = {
+  mock: 'Mock LLM',
+  gemini: 'Gemini',
+  'saved-demo': 'Quiz lưu sẵn',
+}
 
 // Ham cho bat dong bo
 function sleep(ms) {
@@ -29,6 +36,27 @@ function formatBytes(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 }
 
+function isQuizText(value) {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
+function isSavedQuiz(data) {
+  return (
+    Array.isArray(data?.questions) &&
+    data.questions.length > 0 &&
+    (data.quiz_id == null || typeof data.quiz_id === 'string') &&
+    (data.topic_summary == null || typeof data.topic_summary === 'string') &&
+    data.questions.every((question) => (
+      isQuizText(question?.question) &&
+      Array.isArray(question.options) &&
+      question.options.length === LETTERS.length &&
+      question.options.every(isQuizText) &&
+      LETTERS.includes(question.correct_answer) &&
+      (question.explanation == null || typeof question.explanation === 'string')
+    ))
+  )
+}
+
 function App() {
   // 1. State cua tai lieu
   const [file, setFile] = useState(null)
@@ -41,6 +69,10 @@ function App() {
   const [difficulty, setDifficulty] = useState(DEFAULT_DIFFICULTY)
   const [focusTopics, setFocusTopics] = useState('')
   const [customPrompt, setCustomPrompt] = useState('')
+  const [demoQuiz, setDemoQuiz] = useState(null)
+  const [demoFileError, setDemoFileError] = useState('')
+  const [readingDemoQuiz, setReadingDemoQuiz] = useState(false)
+  const demoFileInputRef = useRef(null)
 
   // 3. State xu ly API
   const [loading, setLoading] = useState(false)
@@ -52,11 +84,21 @@ function App() {
   const [documentId, setDocumentId] = useState('')
   const [jobId, setJobId] = useState('')
   const [quiz, setQuiz] = useState(null)
+  const quizSectionRef = useRef(null)
 
   // 5. State lam bai trac nghiem
   const [answers, setAnswers] = useState({})
   const [submitted, setSubmitted] = useState(false)
   const [unansweredIndex, setUnansweredIndex] = useState(null)
+
+  const isGemini = provider === 'gemini'
+  const isSavedDemo = provider === 'saved-demo'
+
+  useEffect(() => {
+    if (phase === 'saved') {
+      quizSectionRef.current?.scrollIntoView({ block: 'start' })
+    }
+  }, [phase])
 
   // ===== HAM 1: CHON VA KIEM TRA FILE =====
   function handleFile(selectedFile) {
@@ -105,18 +147,61 @@ function App() {
     handleFile(droppedFile)
   }
 
+  function clearDemoQuiz() {
+    setDemoQuiz(null)
+    setDemoFileError('')
+
+    if (demoFileInputRef.current) {
+      demoFileInputRef.current.value = ''
+    }
+  }
+
+  async function handleDemoFile(event) {
+    const selectedFile = event.target.files?.[0]
+    if (!selectedFile) return
+
+    setDemoQuiz(null)
+    setDemoFileError('')
+    setReadingDemoQuiz(true)
+
+    try {
+      const data = JSON.parse(await selectedFile.text())
+      if (!isSavedQuiz(data)) {
+        setDemoFileError('Quiz cần ít nhất một câu. Mỗi câu cần nội dung, 4 lựa chọn và đáp án đúng từ A đến D.')
+        return
+      }
+
+      setDemoQuiz({ name: selectedFile.name, data })
+    } catch {
+      setDemoFileError('Không đọc được tệp. Hãy chọn tệp Quiz JSON hợp lệ.')
+    } finally {
+      setReadingDemoQuiz(false)
+    }
+  }
+
+  function showSavedQuiz(statusMessage) {
+    setQuiz(demoQuiz.data)
+    setPhase('saved')
+    setMessage(statusMessage)
+  }
+
   // ===== HAM 3: TAO QUIZ =====
   async function handleGenerate(event) {
     event.preventDefault()
 
-    if (loading) return
+    if (loading || readingDemoQuiz) return
 
-    if (!file) {
+    if (isSavedDemo && !demoQuiz) {
+      setError('Vui lòng chọn tệp Quiz JSON trước.')
+      return
+    }
+
+    if (!isSavedDemo && !file) {
       setError('Vui lòng chọn tài liệu trước.')
       return
     }
 
-    if (questionCount < 5 || questionCount > 40) {
+    if (!isSavedDemo && (questionCount < 5 || questionCount > 40)) {
       setError('Số câu hỏi phải nằm trong khoảng 5–40.')
       return
     }
@@ -128,12 +213,24 @@ function App() {
     setDocumentId('')
     setJobId('')
 
+    const signal = isGemini && demoQuiz
+      ? AbortSignal.timeout(GEMINI_DEMO_WAIT_SECONDS * 1000)
+      : undefined
+
     try {
+      if (isSavedDemo) {
+        setPhase('opening-saved')
+        setMessage('Đang mở Quiz lưu sẵn...')
+        await sleep(DEMO_OPEN_DELAY_MS)
+        showSavedQuiz('Đã mở Quiz lưu sẵn.')
+        return
+      }
+
       // BUOC 1: Upload len Core Service
       setPhase('upload')
       setMessage('Đang tải tài liệu lên Core Service...')
 
-      const document = await uploadDocument(file)
+      const document = await uploadDocument(file, signal)
 
       if (!document.document_id) {
         throw new Error('Core Service không trả về document_id.')
@@ -150,6 +247,7 @@ function App() {
         focusTopics,
         customPrompt,
         provider,
+        signal,
       })
 
       if (!job.job_id) {
@@ -164,7 +262,7 @@ function App() {
       let quizId = null
 
       for (let attempt = 0; attempt < 120; attempt++) {
-        const result = await getJob(job.job_id)
+        const result = await getJob(job.job_id, signal)
 
         if (result.status === 'completed') {
           if (!result.quiz_id) {
@@ -208,7 +306,8 @@ function App() {
       setPhase('fetch')
       setMessage('Đang tải bộ câu hỏi...')
 
-      const quizData = await getQuiz(quizId)
+      const quizData = await getQuiz(quizId, signal)
+      signal?.throwIfAborted()
 
       if (!Array.isArray(quizData.questions)) {
         throw new Error('Dữ liệu Quiz không hợp lệ.')
@@ -218,6 +317,13 @@ function App() {
       setPhase('complete')
       setMessage('Đã tạo bộ câu hỏi thành công!')
     } catch (err) {
+      if (signal) {
+        showSavedQuiz(signal.aborted
+          ? `Gemini chưa trả kết quả sau ${GEMINI_DEMO_WAIT_SECONDS} giây. Đã mở Quiz lưu sẵn.`
+          : 'Không lấy được kết quả Gemini. Đã mở Quiz lưu sẵn.')
+        return
+      }
+
       setPhase('error')
       setError(
         err instanceof Error
@@ -274,7 +380,7 @@ function App() {
 
   // ===== HAM 7: DAT LAI TOAN BO GIAO DIEN =====
   function handleReset() {
-    if (loading) return
+    if (loading || readingDemoQuiz) return
 
     setFile(null)
     setQuestionCount(5)
@@ -290,6 +396,7 @@ function App() {
     setJobId('')
     setQuiz(null)
     resetQuizAnswers()
+    clearDemoQuiz()
 
     if (fileInputRef.current) {
       fileInputRef.current.value = ''
@@ -299,8 +406,7 @@ function App() {
   // ===== CAC GIA TRI TINH TOAN =====
   const totalQuestions = quiz?.questions?.length || 0
   const answeredCount = Object.keys(answers).length
-  const isGemini = provider === 'gemini'
-  const providerLabel = isGemini ? 'Gemini' : 'Mock LLM'
+  const providerLabel = PROVIDER_LABELS[provider]
 
   const score = quiz
     ? quiz.questions.reduce((total, question, index) => {
@@ -325,9 +431,10 @@ function App() {
       name: 'Worker xử lý',
       done: phase === 'complete',
       active: ['queued', 'processing', 'fetch'].includes(phase),
+      stopped: phase === 'saved' && Boolean(jobId),
     },
     {
-      name: 'Hoàn thành',
+      name: phase === 'saved' ? 'Mở Quiz lưu sẵn' : 'Hoàn thành',
       done: Boolean(quiz),
       active: phase === 'complete',
     },
@@ -364,11 +471,13 @@ function App() {
           <div className="system-card">
             <div className="system-heading">
               <span className="status-dot" />
-              Mô hình đang chọn
+              Chế độ đang chọn
             </div>
 
             <p>
-              Kết nối Core Service, Job Service và Celery Worker.
+              {isSavedDemo
+                ? 'Mở bộ câu hỏi từ tệp trên máy.'
+                : 'Kết nối Core Service, Job Service và Celery Worker.'}
             </p>
 
             <span className="system-tag">{providerLabel}</span>
@@ -619,16 +728,17 @@ function App() {
             </div>
 
             <div className="custom-settings">
-              <label htmlFor="ai-provider">Mô hình AI</label>
+              <label htmlFor="ai-provider">Chế độ tạo Quiz</label>
               <select
                 id="ai-provider"
                 value={provider}
-                disabled={loading}
+                disabled={loading || readingDemoQuiz}
                 aria-describedby="ai-provider-hint"
                 onChange={(event) => setProvider(event.target.value)}
               >
                 <option value="mock">Mock – Kiểm thử hệ thống</option>
                 <option value="gemini">Gemini – Sinh câu hỏi từ tài liệu</option>
+                <option value="saved-demo">Quiz lưu sẵn – Trình diễn</option>
               </select>
             </div>
 
@@ -638,28 +748,70 @@ function App() {
               <div>
                 <strong>Chế độ {providerLabel}</strong>
                 <p id="ai-provider-hint" aria-live="polite">
-                  {isGemini
-                    ? 'Gemini sử dụng API của Google và có thể phát sinh chi phí.'
-                    : 'Mock tạo câu hỏi giả lập để kiểm thử.'}
+                  {isSavedDemo
+                    ? 'Mở bộ câu hỏi từ tệp JSON, không cần chọn tài liệu hay gọi API.'
+                    : isGemini
+                      ? 'Gemini sử dụng API của Google và có thể phát sinh chi phí.'
+                      : 'Mock tạo câu hỏi giả lập để kiểm thử.'}
                 </p>
               </div>
             </div>
+
+            {(isGemini || isSavedDemo) && (
+              <div className="custom-settings">
+                <label htmlFor="demo-quiz-file">
+                  {isSavedDemo ? 'Tệp Quiz JSON' : 'Tệp Quiz dự phòng (tùy chọn)'}
+                </label>
+                <input
+                  ref={demoFileInputRef}
+                  id="demo-quiz-file"
+                  type="file"
+                  accept=".json,application/json"
+                  disabled={loading || readingDemoQuiz}
+                  aria-describedby="demo-quiz-hint"
+                  aria-invalid={Boolean(demoFileError)}
+                  onChange={handleDemoFile}
+                />
+                <p className="setting-hint" id="demo-quiz-hint">
+                  {isSavedDemo
+                    ? 'Bộ câu hỏi đã chọn sẽ mở sau khoảng 2 giây.'
+                    : `Mở bộ dự phòng nếu không lấy được kết quả Gemini hoặc đã chờ khoảng ${GEMINI_DEMO_WAIT_SECONDS} giây. Nội dung bộ dự phòng cố định theo tệp JSON.`}
+                </p>
+                {readingDemoQuiz && <p className="setting-hint" role="status">Đang đọc tệp Quiz...</p>}
+                {demoFileError && <p className="error-message" role="alert">{demoFileError}</p>}
+                {demoQuiz && (
+                  <div className="demo-file-details">
+                    <span className="setting-hint">
+                      {demoQuiz.name} · {demoQuiz.data.questions.length} câu
+                    </span>
+                    <button
+                      type="button"
+                      className="demo-file-remove"
+                      disabled={loading}
+                      onClick={clearDemoQuiz}
+                    >
+                      Bỏ tệp
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             <form onSubmit={handleGenerate}>
               <button
                 type="submit"
                 className="generate-button"
-                disabled={loading || !file}
+                disabled={loading || readingDemoQuiz || (isSavedDemo ? !demoQuiz : !file)}
               >
                 {loading ? (
                   <>
                     <span className="spinner" />
-                    Đang xử lý...
+                    {isSavedDemo ? 'Đang mở Quiz...' : 'Đang xử lý...'}
                   </>
                 ) : (
                   <>
                     <span>✦</span>
-                    Tạo bộ câu hỏi
+                    {isSavedDemo ? 'Mở bộ câu hỏi' : 'Tạo bộ câu hỏi'}
                     <span>→</span>
                   </>
                 )}
@@ -670,7 +822,7 @@ function App() {
               type="button"
               className="reset-button"
               onClick={handleReset}
-              disabled={loading}
+              disabled={loading || readingDemoQuiz}
             >
               Đặt lại biểu mẫu
             </button>
@@ -683,11 +835,11 @@ function App() {
 
               <div>
                 <h3>Tiến trình xử lý</h3>
-                <p>Theo dõi Job theo thời gian thực</p>
+                <p>{isSavedDemo ? 'Mở bộ câu hỏi để trình diễn' : 'Theo dõi Job theo thời gian thực'}</p>
               </div>
             </div>
 
-            <div className="progress-list">
+            <div className="progress-list" hidden={isSavedDemo && !jobId}>
               {steps.map((step, index) => (
                 <div className="progress-item" key={step.name}>
                   <div
@@ -710,7 +862,9 @@ function App() {
                         ? 'Đã hoàn thành'
                         : step.active
                           ? 'Đang thực hiện'
-                          : 'Chưa bắt đầu'}
+                          : step.stopped
+                            ? 'Đã dừng theo dõi'
+                            : 'Chưa bắt đầu'}
                     </span>
                   </div>
                 </div>
@@ -725,7 +879,7 @@ function App() {
               />
 
               <span>
-                {message || 'Sẵn sàng nhận tài liệu'}
+                {message || (isSavedDemo ? 'Sẵn sàng mở Quiz lưu sẵn' : 'Sẵn sàng nhận tài liệu')}
               </span>
             </div>
 
@@ -742,7 +896,7 @@ function App() {
               </div>
             )}
 
-            <div className="progress-note">
+            <div className="progress-note" hidden={isSavedDemo && !jobId}>
               <strong>Lưu ý</strong>
               <p>
                 Tiến trình phản ánh trạng thái Job từ backend,
@@ -753,7 +907,7 @@ function App() {
         </div>
 
         {/* KET QUA TRAC NGHIEM */}
-        <section className="quiz-section" id="quiz-section">
+        <section className="quiz-section" id="quiz-section" ref={quizSectionRef}>
           <div className="section-heading">
             <div>
               <p className="section-eyebrow">YOUR RESULTS</p>
@@ -773,15 +927,17 @@ function App() {
               <h3>Chưa có bộ câu hỏi</h3>
 
               <p>
-                Chọn tài liệu và nhấn "Tạo bộ câu hỏi" để bắt đầu.
+                {isSavedDemo
+                  ? 'Chọn tệp Quiz JSON và nhấn "Mở bộ câu hỏi" để bắt đầu.'
+                  : 'Chọn tài liệu và nhấn "Tạo bộ câu hỏi" để bắt đầu.'}
               </p>
             </div>
           ) : (
             <div className="quiz-content">
               <div className="quiz-summary">
                 <div>
-                  <span className="quiz-tag">
-                    QUIZ ĐÃ SẴN SÀNG
+                  <span className={`quiz-tag${phase === 'saved' ? ' quiz-tag-saved' : ''}`}>
+                    {phase === 'saved' ? 'QUIZ LƯU SẴN' : 'QUIZ ĐÃ SẴN SÀNG'}
                   </span>
 
                   <h3>
