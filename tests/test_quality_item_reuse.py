@@ -9,7 +9,7 @@ from quality.llm_evaluator import JsonJudge, JudgeError, ITEM_PROMPT, BATCH_PROM
 from quality.quality_gate import assess_and_repair, assess_quiz
 from quality.quiz_blueprint import create_blueprint
 from quality.source_validator import make_blocks
-from test_quality_week7 import SOURCE, FakeJudge, question, payload
+from tests.test_quality_week7 import SOURCE, FakeJudge, question, payload
 
 
 class CountingJudge(FakeJudge):

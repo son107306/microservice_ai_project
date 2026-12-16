@@ -5,6 +5,7 @@ import time
 import hashlib
 from enum import Enum
 from typing import Literal, Optional
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field, ConfigDict
@@ -418,11 +419,36 @@ NỘI DUNG TÀI LIỆU:
     # 8. OPENAI / DEEPSEEK PROVIDER
     # ========================================================
 
+    @staticmethod
+    def _groq_quiz_format() -> dict:
+        schema = QuizPayload.model_json_schema()
+        question = schema.pop("$defs")["QuizQuestion"]
+        schema["properties"]["questions"]["items"] = question
+        for model in (schema, question):
+            properties = model["properties"]
+            model["additionalProperties"] = False
+            model["required"] = list(properties)
+            for field in properties.values():
+                # Keep value and length checks in QuizPayload after decoding.
+                for keyword in ("default", "minimum", "minLength", "minItems", "maxItems"):
+                    field.pop(keyword, None)
+        return {
+            "type": "json_schema",
+            "json_schema": {"name": "quiz_payload", "strict": True, "schema": schema},
+        }
+
     def _generate_openai_compatible(
         self,
         prompt: str
     ) -> QuizPayload:
         """Gọi OpenAI hoặc DeepSeek thông qua OpenAI SDK."""
+
+        response_format = {"type": "json_object"}
+        if (
+            self.model_name == "openai/gpt-oss-120b"
+            and urlparse(str(self.client.base_url)).hostname == "api.groq.com"
+        ):
+            response_format = self._groq_quiz_format()
 
         response = self.client.chat.completions.create(
             model=self.model_name,
@@ -440,9 +466,7 @@ NỘI DUNG TÀI LIỆU:
                     "content": prompt
                 }
             ],
-            response_format={
-                "type": "json_object"
-            },
+            response_format=response_format,
             temperature=0.3
         )
 

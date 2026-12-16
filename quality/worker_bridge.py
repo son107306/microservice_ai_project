@@ -27,9 +27,16 @@ def check_quality(payload, count, provider, context, adapter, max_rounds=2):
         request = (blueprint.custom_prompt + "\nSinh một câu khác tự chứa dữ kiện. "
                    + "Không lặp lại câu cũ. Lỗi cần tránh: " + "; ".join(feedback)
                    + "\nCâu cũ: " + old_question.question)
-        result = adapter.generate(text, num_questions=1, difficulty=difficulty,
-                                  focus_topics=topic.name, custom_prompt=request,
-                                  question_start=1, total_questions=1)
+        options = dict(num_questions=1, difficulty=difficulty, focus_topics=topic.name,
+                       custom_prompt=request, question_start=1, total_questions=1)
+        try:
+            result = adapter.generate(text, **options)
+        except Exception as exc:
+            anchor = candidates.get(topic.block_id)
+            if getattr(exc, "status_code", None) != 413 or anchor is None or anchor.text == text:
+                raise
+            print("[QUALITY] Repair HTTP 413; retry with the blueprint's evidence block", flush=True)
+            result = adapter.generate(anchor.text, **options)
         return result["payload"].questions[0]
 
     return assess_and_repair(payload, blocks, blueprint, judge, repair, max_rounds)

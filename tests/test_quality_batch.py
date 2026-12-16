@@ -6,8 +6,8 @@ from quality.batch_evaluator import _evaluate, _data, iter_assessments
 from quality.quality_gate import assess_quiz
 from quality.source_validator import make_blocks, SourceBlock
 from quality.quiz_blueprint import create_blueprint
-from test_quality_week7 import SOURCE, QUOTE1, FakeJudge, question, payload
-from test_quality_openrouter import response
+from tests.test_quality_week7 import SOURCE, QUOTE1, FakeJudge, question, payload
+from tests.test_quality_openrouter import response
 
 
 class BatchTests(unittest.TestCase):

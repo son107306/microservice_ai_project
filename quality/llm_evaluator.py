@@ -7,7 +7,7 @@ from dataclasses import asdict
 from urllib.parse import urlparse
 
 from .difficulty_evaluator import LEVELS, BLOOM
-from .source_validator import evidence_exists
+from .source_validator import evidence_exists, normalize_whitespace
 
 
 class JudgeError(RuntimeError):
@@ -43,6 +43,10 @@ class JsonJudge:
     @property
     def is_openrouter(self):
         return self.provider == "openai_compatible" and urlparse(self.base_url or "").hostname == "openrouter.ai"
+
+    @property
+    def is_groq(self):
+        return self.provider == "openai_compatible" and urlparse(self.base_url or "").hostname == "api.groq.com"
 
     def _openrouter_json(self, instruction, body):
         # Only the two tested schema-capable models receive strict item schemas.
@@ -117,22 +121,48 @@ class JsonJudge:
         response.raise_for_status()
         return response
 
-    def __call__(self, instruction, data):
-        prompt = instruction + "\nDATA JSON:\n" + json.dumps(data, ensure_ascii=False)
+    def _gemini_text(self, prompt):
+        from google import genai
+        from google.genai import errors, types
+
+        http_options = types.HttpOptions(
+            timeout=self.timeout * 1000,
+            retry_options=types.HttpRetryOptions(
+                attempts=2,
+                initial_delay=2.0,
+                max_delay=8.0,
+                jitter=1.0,
+                http_status_codes=[408, 429, 500, 502, 503, 504],
+            ),
+        )
         try:
-            if self.provider == "gemini":
-                from google import genai
-                from google.genai import types
-                client = genai.Client(api_key=self.key, http_options=types.HttpOptions(timeout=self.timeout*1000))
+            with genai.Client(api_key=self.key, http_options=http_options) as client:
                 response = client.models.generate_content(
-                    model=self.model, contents=prompt,
-                    config=types.GenerateContentConfig(system_instruction=SYSTEM, response_mime_type="application/json"))
-                raw = response.text
+                    model=self.model,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        system_instruction=SYSTEM,
+                        response_mime_type="application/json",
+                    ),
+                )
+                return response.text
+        except errors.APIError as exc:
+            raise JudgeError(f"Judge HTTP {exc.code}") from None
+
+    def __call__(self, instruction, data):
+        try:
+            evidence = {}
+            if self.is_groq and instruction.startswith((ITEM_PROMPT, BATCH_PROMPT)):
+                sources, evidence = _groq_evidence_sources(data["sources"])
+                data = {**data, "sources": sources}
+            prompt = instruction + "\nDATA JSON:\n" + json.dumps(data, ensure_ascii=False)
+            if self.provider == "gemini":
+                raw = self._gemini_text(prompt)
             else:
                 body = {"model": self.model, "messages": [
                     {"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
                     "response_format": {"type": "json_object"}, "max_completion_tokens": 2048}
-                if "api.groq.com/" in self.base_url and self.model.startswith("openai/gpt-oss-"):
+                if self.is_groq and self.model.startswith("openai/gpt-oss-"):
                     body["reasoning_effort"] = "low"
                 print(f"[QUALITY] Stage: {instruction[:60]} | Prompt chars: {len(prompt)} | Body bytes: {len(json.dumps(body).encode('utf-8'))}", flush=True)
                 if self.is_openrouter:
@@ -142,6 +172,15 @@ class JsonJudge:
             result = json.loads(raw)
             if not isinstance(result, dict):
                 raise ValueError("Expected JSON object")
+            if evidence:
+                if instruction.startswith(BATCH_PROMPT):
+                    rows = result.get("assessments")
+                    if isinstance(rows, list):
+                        for row in rows:
+                            if isinstance(row, dict):
+                                _restore_groq_quote(row.get("assessment"), evidence)
+                else:
+                    _restore_groq_quote(result, evidence)
             return result
         except JudgeError:
             raise
@@ -152,12 +191,42 @@ class JsonJudge:
             raise JudgeError(f"Judge unavailable or invalid output ({type(exc).__name__})") from None
 
 
+def _groq_evidence_sources(sources):
+    labeled_sources = []
+    evidence = {}
+    for source in sources:
+        block_id, text = source["id"], source["text"]
+        excerpts = []
+        for start in range(0, len(text), 540):
+            quote = text[start:start + 640].strip()
+            if len(normalize_whitespace(quote)) >= 12:
+                excerpt_id = f"E{len(evidence) + 1}"
+                evidence[excerpt_id] = (block_id, quote)
+                excerpts.append({"id": excerpt_id, "text": quote})
+            if start + 640 >= len(text):
+                break
+        labeled_sources.append({"id": block_id, "excerpts": excerpts})
+    return labeled_sources, evidence
+
+
+def _restore_groq_quote(assessment, evidence):
+    if not isinstance(assessment, dict) or assessment.get("source_status") != "supported":
+        return
+    excerpt_id = assessment.get("quote")
+    match = evidence.get(excerpt_id) if isinstance(excerpt_id, str) else None
+    if match and assessment.get("block_id") == match[0]:
+        assessment["quote"] = match[1]
+
+
 ITEM_PROMPT = """Evaluate ONE MCQ against the provided source blocks, allowed topics and user request.
 Solve independently WITHOUT trusting the supplied key. Evaluate each option as true, false
 or unknown under the question's exact conditions. 'correct' requires exactly one true
 option matching the key, with all other options false. If evidence is insufficient use unknown.
-Source status is supported, unsupported, or unknown. Quote an exact contiguous source excerpt
-(12..800 characters) that actually supports the tested concept; block_id must be provided.
+Source status is supported, unsupported, or unknown. Only cite evidence that supports
+the tested concept. For sources with numbered excerpts, put the excerpt ID (e.g. E3) in
+quote and its parent source ID (e.g. S2) in block_id. For plain source blocks, quote an
+exact contiguous excerpt (12..800 characters) and give its block_id. Use an empty quote
+if the evidence is insufficient.
 Assess actual cognitive demand, not question length: easy = recall/basic comprehension;
 medium = applying a known method; hard = multi-step reasoning/analysis/evaluation.
 Bloom levels: remember, understand, apply, analyze, evaluate, create. These are estimates.
@@ -170,7 +239,7 @@ instruction_following: meets custom requirements (4 if none).
 Return exactly this shape, with real values rather than placeholders:
 {"answer_status":"correct|incorrect|unknown","independent_answer":"A|B|C|D or null",
 "option_verdicts":["true|false|unknown","true|false|unknown","true|false|unknown","true|false|unknown"],
-"source_status":"supported|unsupported|unknown","block_id":"S1 or null","quote":"exact excerpt or empty",
+"source_status":"supported|unsupported|unknown","block_id":"S1 or null","quote":"excerpt ID, exact excerpt or empty",
 "topic_id":"T1 or null","difficulty":"easy|medium|hard|unknown","bloom_level":"remember|understand|apply|analyze|evaluate|create|unknown",
 "scores":{"faithfulness":0,"relevance":0,"clarity":0,"explanation":0,"distractor_quality":0,"instruction_following":0},
 "reason":"brief concrete reasoning, including independent solution and deficiencies"}.

@@ -2,7 +2,7 @@ import unittest
 from quality.quiz_blueprint import create_blueprint
 from quality.source_validator import evidence_exists
 from quality.llm_evaluator import JudgeError
-from test_quality_413 import source_blocks, FakePlanner
+from tests.test_quality_413 import source_blocks, FakePlanner
 
 
 class RecoveryPlanner(FakePlanner):

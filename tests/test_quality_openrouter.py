@@ -57,7 +57,7 @@ class OpenRouterOutputTests(unittest.TestCase):
         from quality.llm_evaluator import assess_item, ITEM_PROMPT
         from quality.quiz_blueprint import create_blueprint
         from quality.source_validator import make_blocks
-        from test_quality_week7 import SOURCE, FakeJudge, question
+        from tests.test_quality_week7 import SOURCE, FakeJudge, question
         blocks = make_blocks(SOURCE)
         plan = create_blueprint(blocks, 1, 'medium', '', '', FakeJudge())
         q = question()
@@ -71,7 +71,7 @@ class OpenRouterOutputTests(unittest.TestCase):
         from quality.llm_evaluator import assess_item
         from quality.quiz_blueprint import create_blueprint
         from quality.source_validator import make_blocks
-        from test_quality_week7 import SOURCE, FakeJudge, question
+        from tests.test_quality_week7 import SOURCE, FakeJudge, question
         blocks=make_blocks(SOURCE)
         plan=create_blueprint(blocks,1,'medium','','',FakeJudge())
         with patch('quality.llm_evaluator.requests.post',return_value=response('{}')) as post:
