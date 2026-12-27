@@ -7,6 +7,10 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      '/api/v1/auth': {
+        target: 'http://localhost:8001',
+        changeOrigin: true,
+      },
       '/api/v1/documents': {
         target: 'http://localhost:8001',
         changeOrigin: true,

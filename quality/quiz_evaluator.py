@@ -11,12 +11,7 @@ different applications of the same skill solely for sharing a topic. Return JSON
 Return an empty list if no such pairs. IDs must be from the supplied quiz."""
 
 
-def evaluate_quiz(payload, assessments, blueprint, judge):
-    actual = Counter(item["topic_id"] for item in assessments if item["topic_id"])
-    targets = {t.id: t.target for t in blueprint.topics}
-    covered = sum(min(actual[t], n) for t, n in targets.items())
-    coverage = covered / blueprint.count
-    missing = {t: n - actual[t] for t, n in targets.items() if actual[t] < n}
+def assess_duplicates(payload, blueprint, judge):
     pairs = []
     if len(payload.questions) > 1:
         raw = judge(DUPLICATE_PROMPT, {"questions": [
@@ -38,6 +33,16 @@ def evaluate_quiz(payload, assessments, blueprint, judge):
                     seen.add((a, b))
         except (ValueError, TypeError, KeyError):
             raise JudgeError("Invalid duplicate assessment") from None
+    return pairs
+
+
+def evaluate_quiz(payload, assessments, blueprint, judge, *, duplicate_pairs=None):
+    actual = Counter(item["topic_id"] for item in assessments if item["topic_id"])
+    targets = {t.id: t.target for t in blueprint.topics}
+    covered = sum(min(actual[t], n) for t, n in targets.items())
+    coverage = covered / blueprint.count
+    missing = {t: n - actual[t] for t, n in targets.items() if actual[t] < n}
+    pairs = assess_duplicates(payload, blueprint, judge) if duplicate_pairs is None else duplicate_pairs
     # High lexical similarity is a diagnostic, not a definitive semantic duplicate.
     lexical_warnings = []
     for i, a in enumerate(payload.questions):

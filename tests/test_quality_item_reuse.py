@@ -130,7 +130,7 @@ class ItemReuseTests(unittest.TestCase):
     def test_sparse_misses_still_batched_and_ordered(self):
         quiz=payload(question(),question(2,determinant=True),question(3,determinant=True))
         plan=create_blueprint(self.blocks,3,'medium','','',FakeJudge())
-        judge=JsonJudge('openai_compatible','baidu/ernie-5.5-flash-preview:free','dummy','https://openrouter.ai/api/v1')
+        judge=JsonJudge('anthropic','gemini-4-hydrogen','dummy','https://1gw.gwai.cloud/v1')
         memo={}; batches=[]
         def fake(instruction,data):
             if instruction.startswith(BATCH_PROMPT):

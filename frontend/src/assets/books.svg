@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="books" width="152" height="135" viewBox="0 0 152 135" fill="none">
+<defs><linearGradient id="cover" x1="0" y1="1" x2=".95" y2=".1"><stop stop-color="#375be5"/><stop offset="1" stop-color="#8bb9ff"/></linearGradient><linearGradient id="pages"><stop stop-color="#a6c4fb"/><stop offset="1" stop-color="white"/></linearGradient><linearGradient id="hat"><stop stop-color="#2446bd"/><stop offset="1" stop-color="#101e64"/></linearGradient><filter id="blur"><feGaussianBlur stdDeviation="3"/></filter>
+<g id="book"><path d="m17 75 69-14 49 15-7 21-67 16-44-16q-10-6 0-22" fill="#2a4fcd"/>
+<path d="M59 96 133 79q-4 8 0 16l-74 16Z" fill="url(#pages)"/>
+<path d="m64 102 66-15m-51 16 52-12" stroke="#c6dbfa" stroke-width=".9"/>
+<path d="M62 98 16 81Q12 79 18 76l70-13 46 13q5 2 0 5Z" fill="url(#cover)"/>
+<path d="M20 78Q9 78 14 94l4 3 45 16q-4-10 1-16Z" fill="#355ae3"/><path d="m23 84 30 11" stroke="#7ba9fc" stroke-linecap="round" stroke-width="2"/>
+</g></defs>
+<ellipse cx="78" cy="116" rx="58" ry="7" fill="#527ae6" opacity=".18" filter="url(#blur)"/>
+<g transform="translate(5 8) rotate(2 70 90)"><use href="#book"/></g>
+<g transform="translate(2 -8) rotate(-8 70 90)"><use href="#book"/><path d="m94 93 12-3 2 23-7-4-5 7Z" fill="#ffb52f"/><path d="m94 93 12-3 1 6-12 3Z" fill="#f79909"/></g>
+<g transform="translate(2 -3) rotate(3 74 50)"><path d="m47 45 68-1-2 26q-30 18-64-1Z" fill="url(#hat)"/>
+<path d="m22 42 56-21q3-1 6 0l54 20q4 2 0 4L83 66q-4 1-7 0L22 46q-4-2 0-4" fill="#14286e"/><path d="m22 39 56-20q3-1 6 0l54 20q4 2 0 4L83 63q-4 1-7 0L22 43q-4-2 0-4" fill="#2545af"/><path d="m22 39 56-20q3-1 6 0l54 20q4 2 0 4L81 41 22 43q-4-2 0-4" fill="#3359c5"/>
+<path d="M80 41 34 51v19" stroke="#ffbe39" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="81" cy="41" rx="5" ry="2.8" fill="#ffcb5f"/><path d="m32 70 4 0 2 12q-4 2-9 0Z" fill="#ffb428"/><circle cx="34" cy="69" r="3.5" fill="#ffcb55"/></g>
+<path d="M19 10Q20 20 29 21Q20 22 19 32Q18 22 9 21Q18 20 19 10" fill="#ffba34"/><path d="M123 6Q124 13 130 14Q124 15 123 22Q122 15 116 14Q122 13 123 6" fill="#7395ff"/><circle cx="7" cy="52" r="2.5" fill="#85a4ff"/></svg>

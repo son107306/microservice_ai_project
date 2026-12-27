@@ -23,6 +23,55 @@ def utc_now():
 
 
 # =========================================================
+# USER
+# =========================================================
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+
+    email: Mapped[str] = mapped_column(
+        String(255),
+        unique=True,
+        nullable=False,
+        index=True,
+    )
+
+    full_name: Mapped[str] = mapped_column(
+        String(120),
+        nullable=False,
+    )
+
+    password_hash: Mapped[str] = mapped_column(
+        String(255),
+        nullable=False,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utc_now,
+        nullable=False,
+    )
+
+    documents: Mapped[list["Document"]] = relationship(
+        back_populates="user",
+    )
+
+    jobs: Mapped[list["Job"]] = relationship(
+        back_populates="user",
+    )
+
+    quizzes: Mapped[list["Quiz"]] = relationship(
+        back_populates="user",
+    )
+
+
+# =========================================================
 # DOCUMENT
 # =========================================================
 
@@ -44,6 +93,13 @@ class Document(Base):
         UUID(as_uuid=True),
         primary_key=True,
         default=uuid.uuid4,
+    )
+
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
     )
 
     filename: Mapped[str] = mapped_column(
@@ -77,6 +133,10 @@ class Document(Base):
         DateTime(timezone=True),
         default=utc_now,
         nullable=False,
+    )
+
+    user: Mapped["User | None"] = relationship(
+        back_populates="documents",
     )
 
     jobs: Mapped[list["Job"]] = relationship(
@@ -117,6 +177,13 @@ class Job(Base):
         UUID(as_uuid=True),
         ForeignKey("documents.id"),
         nullable=False,
+        index=True,
+    )
+
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
         index=True,
     )
 
@@ -197,6 +264,10 @@ class Job(Base):
         nullable=False,
     )
 
+    user: Mapped["User | None"] = relationship(
+        back_populates="jobs",
+    )
+
     document: Mapped["Document"] = relationship(
         back_populates="jobs"
     )
@@ -240,6 +311,13 @@ class Quiz(Base):
         nullable=False,
     )
 
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
     topic_summary: Mapped[str | None] = mapped_column(
         Text,
         nullable=True
@@ -255,6 +333,10 @@ class Quiz(Base):
         DateTime(timezone=True),
         default=utc_now,
         nullable=False,
+    )
+
+    user: Mapped["User | None"] = relationship(
+        back_populates="quizzes",
     )
 
     job: Mapped["Job"] = relationship(

@@ -3,9 +3,10 @@ import json
 import hashlib
 from copy import deepcopy
 import os
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from .llm_evaluator import (JsonJudge, JudgeError, BATCH_PROMPT, assess_item,
-                            validate_item_result)
+                            judge_concurrency, validate_item_result)
 from .source_validator import retrieve
 
 
@@ -64,7 +65,6 @@ def _evaluate(entries, blueprint, judge):
         reason = str(exc)
         # Only split size/output failures. Do not amplify rate limits or outages.
         if not (reason == 'Invalid batch assessment schema' or reason == 'Judge HTTP 413'
-                or reason.startswith('OpenRouter invalid output')
                 or reason == 'Judge unavailable or invalid output (JSONDecodeError)'):
             raise
         print('[QUALITY] Batch invalid/too large; split into smaller groups', flush=True)
@@ -78,18 +78,30 @@ def _evaluate(entries, blueprint, judge):
 
 def _assess_groups(entries, blueprint, judge):
     """Batch only entries that still require a judge call."""
-    # Enable by default only on OpenRouter; Groq's small token budget is a poor fit.
-    default = 3 if isinstance(judge, JsonJudge) and judge.is_openrouter else 1
+    if isinstance(judge, JsonJudge) and (judge.provider == "anthropic" or judge.is_deepseek):
+        default = 5
+    else:
+        default = 1
     size = _config('QUALITY_BATCH_SIZE', default, 1, 5) if isinstance(judge, JsonJudge) else 1
     budget = _config('QUALITY_BATCH_MAX_BYTES', 48000, 8000, 96000)
+    groups = []
     pending = []
     for entry in entries:
         if pending and (len(pending) >= size or _size(pending + [entry], blueprint) > budget):
-            yield from _evaluate(pending, blueprint, judge)
+            groups.append(pending)
             pending = []
         pending.append(entry)
     if pending:
-        yield from _evaluate(pending, blueprint, judge)
+        groups.append(pending)
+    workers = min(judge_concurrency(judge), len(groups))
+    if workers <= 1:
+        for group in groups:
+            yield from _evaluate(group, blueprint, judge)
+        return
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [pool.submit(lambda g=group: list(_evaluate(g, blueprint, judge))) for group in groups]
+        for future in futures:
+            yield from future.result()
 
 
 def _assessment_key(entry, blueprint, judge):

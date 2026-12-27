@@ -1,8 +1,10 @@
 .venv/
 venv/
+.vscode/
 __pycache__/
 *.pyc
 .env
 .git/
+frontend/
 test_files/
 test_outputs/

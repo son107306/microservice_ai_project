@@ -1,11 +1,27 @@
-﻿.venv/
+﻿# Python environments & caches
+.venv/
 venv/
 __pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local secrets & IDE config
 .env
+.env.*
+!.env.example
+.vscode/
 
+# Frontend build & dependencies
+frontend/node_modules/
+frontend/dist/
+
+# Runtime & local test outputs
 test_outputs/
-
-# Local test results - Week 5
+TEST_RESULTS_*.txt
 /gemini_quiz.json
 /quiz_encoding_test.json
 /quiz_response.json
+
+# OS artifacts
+.DS_Store
+Thumbs.db

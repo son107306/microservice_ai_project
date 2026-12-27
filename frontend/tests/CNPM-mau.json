@@ -1,0 +1,116 @@
+{
+  "title": "Công nghệ phần mềm",
+  "topic_summary": "Tài liệu trình bày các mô hình phát triển phần mềm, từ Waterfall đến Agile, cùng quy trình phân tích yêu cầu, thiết kế và kiểm thử.",
+  "questions": [
+    {
+      "question": "Giai đoạn nào giúp nhóm hiểu người dùng cần gì từ hệ thống?",
+      "options": [
+        "Phân tích yêu cầu.",
+        "Bảo trì.",
+        "Triển khai.",
+        "Kiểm thử hiệu năng."
+      ],
+      "correct_answer": "A",
+      "explanation": "Nhóm phân tích yêu cầu để xác định nhu cầu của người dùng, chức năng và các ràng buộc của hệ thống."
+    },
+    {
+      "question": "Mục tiêu chính của kiểm thử đơn vị là gì?",
+      "options": [
+        "Đánh giá toàn bộ trải nghiệm người dùng.",
+        "Kiểm tra một đơn vị mã nguồn riêng lẻ.",
+        "Đo thời gian phản hồi của hệ thống thật.",
+        "Lập kế hoạch cho dự án."
+      ],
+      "correct_answer": "B",
+      "explanation": "Kiểm thử đơn vị tập trung vào một hàm, phương thức hoặc thành phần nhỏ nhất có thể kiểm tra riêng."
+    },
+    {
+      "question": "Trong Scrum, ai chịu trách nhiệm quản lý Product Backlog?",
+      "options": [
+        "Scrum Master.",
+        "Khách hàng.",
+        "Product Owner.",
+        "Quản trị viên hệ thống."
+      ],
+      "correct_answer": "C",
+      "explanation": "Product Owner chịu trách nhiệm quản lý hiệu quả Product Backlog, bao gồm việc sắp xếp các mục theo thứ tự ưu tiên."
+    },
+    {
+      "question": "Đặc điểm nào sau đây mô tả đúng nhất mô hình thác nước (Waterfall) trong phát triển phần mềm?",
+      "options": [
+        "Mỗi vòng lặp đều tạo ra một phiên bản phần mềm mới.",
+        "Nhóm phát triển có thể thay đổi yêu cầu sau mỗi sprint.",
+        "Các giai đoạn được thực hiện lần lượt theo trình tự.",
+        "Kiểm thử luôn diễn ra song song với lập trình."
+      ],
+      "correct_answer": "C",
+      "explanation": "Trong mô hình thác nước, nhóm hoàn thành từng giai đoạn trước khi chuyển sang giai đoạn tiếp theo. Sprint là khái niệm trong Scrum."
+    },
+    {
+      "question": "Đâu là một yêu cầu phi chức năng?",
+      "options": [
+        "Người dùng có thể tải lên tài liệu.",
+        "Người dùng có thể đặt lại mật khẩu.",
+        "Hệ thống cho phép xuất đề thi.",
+        "95% yêu cầu tìm kiếm phải hoàn tất trong 2 giây."
+      ],
+      "correct_answer": "D",
+      "explanation": "Thời gian phản hồi là một thuộc tính hiệu năng, mô tả chất lượng của chức năng tìm kiếm."
+    },
+    {
+      "question": "Để xác minh rằng dịch vụ A gửi dữ liệu đúng định dạng mà dịch vụ B yêu cầu, nhóm nên dùng loại kiểm thử nào?",
+      "options": [
+        "Kiểm thử tích hợp.",
+        "Kiểm thử đơn vị của giao diện.",
+        "Kiểm thử khả năng sử dụng.",
+        "Kiểm thử tải."
+      ],
+      "correct_answer": "A",
+      "explanation": "Kiểm thử tích hợp kiểm tra tương tác và dữ liệu trao đổi giữa các thành phần."
+    },
+    {
+      "question": "Kiểm thử hồi quy sau khi sửa lỗi giúp phát hiện điều gì?",
+      "options": [
+        "Mức độ hài lòng với bản thiết kế.",
+        "Tác động ngoài dự kiến của thay đổi lên các tính năng cũ.",
+        "Số yêu cầu trong kế hoạch.",
+        "Quy mô của nhóm."
+      ],
+      "correct_answer": "B",
+      "explanation": "Bộ kiểm thử hồi quy phát hiện các chức năng đang chạy tốt nhưng bị ảnh hưởng bởi thay đổi mới."
+    },
+    {
+      "question": "Trong một dự án có yêu cầu thay đổi thường xuyên, vì sao các vòng phát triển ngắn thường có lợi?",
+      "options": [
+        "Bỏ qua mọi bước kiểm thử.",
+        "Loại bỏ nhu cầu trao đổi với người dùng.",
+        "Bảo đảm dự án không phát sinh lỗi.",
+        "Cho phép nhận phản hồi sớm để điều chỉnh sản phẩm."
+      ],
+      "correct_answer": "D",
+      "explanation": "Chu kỳ ngắn tạo cơ hội trình bày kết quả, nhận phản hồi và điều chỉnh thứ tự ưu tiên sớm."
+    },
+    {
+      "question": "Nguyên tắc trách nhiệm đơn nhất khuyến khích cách tổ chức nào?",
+      "options": [
+        "Đưa mọi xử lý vào một lớp.",
+        "Tạo thêm một lớp cho từng dòng lệnh.",
+        "Gom các chức năng có cùng lý do thay đổi vào một mô-đun.",
+        "Luôn thay thế lớp bằng biến toàn cục."
+      ],
+      "correct_answer": "C",
+      "explanation": "Mỗi mô-đun nên tập trung vào một trách nhiệm và một lý do chính để thay đổi."
+    },
+    {
+      "question": "Nếu nhóm thường xuyên gặp lỗi ở bước tích hợp, giải pháp nào giúp phát hiện lỗi sớm hơn?",
+      "options": [
+        "Tích hợp thường xuyên và chạy kiểm thử tự động sau mỗi thay đổi.",
+        "Chỉ tích hợp khi kết thúc dự án.",
+        "Bỏ qua các lỗi chưa tái hiện được.",
+        "Chỉ kiểm thử giao diện."
+      ],
+      "correct_answer": "A",
+      "explanation": "Tích hợp liên tục giúp giảm khoảng cách giữa các lần ghép mã và cung cấp phản hồi nhanh từ các bài kiểm thử tự động."
+    }
+  ]
+}

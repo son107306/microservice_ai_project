@@ -41,7 +41,7 @@ celery_app.conf.task_default_queue = sys.argv[1]
 with SessionLocal() as db:
     result = create_job(document_id=sys.argv[2], provider="mock", model_name="mock-llm",
                         question_count=5, difficulty="progressive", focus_topics=None,
-                        custom_prompt=None, db=db)
+                        custom_prompt=None, db=db, current_user=None)
 print("WEEK10_PAYLOAD=" + json.dumps(result))
 '''
 

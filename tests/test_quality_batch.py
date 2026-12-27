@@ -7,7 +7,6 @@ from quality.quality_gate import assess_quiz
 from quality.source_validator import make_blocks, SourceBlock
 from quality.quiz_blueprint import create_blueprint
 from tests.test_quality_week7 import SOURCE, QUOTE1, FakeJudge, question, payload
-from tests.test_quality_openrouter import response
 
 
 class BatchTests(unittest.TestCase):
@@ -15,10 +14,10 @@ class BatchTests(unittest.TestCase):
         self.blocks = make_blocks(SOURCE)
         self.plan = create_blueprint(self.blocks, 2, 'medium', '', '', FakeJudge())
         self.quiz = payload(question(), question(2, determinant=True))
-        self.judge = JsonJudge('openai_compatible','baidu/ernie-5.5-flash-preview:free','dummy','https://openrouter.ai/api/v1')
+        self.judge = JsonJudge('openai_compatible','deepseek-chat','dummy','https://api.deepseek.com/v1')
         self.entries = [(i,q,self.blocks,'medium') for i,q in enumerate(self.quiz.questions,1)]
         self.calls = []
-        self.env = patch.dict('os.environ', {'QUALITY_BATCH_SIZE':'3','QUALITY_BATCH_MAX_BYTES':'48000'})
+        self.env = patch.dict('os.environ', {'QUALITY_BATCH_SIZE':'3','QUALITY_BATCH_MAX_BYTES':'48000','QUALITY_MAX_CONCURRENCY':'1'})
         self.env.start()
         self.addCleanup(self.env.stop)
 
@@ -112,13 +111,16 @@ class BatchTests(unittest.TestCase):
         self.assertFalse(r.passed)
         self.assertEqual(r.question_reports[1]['ratings']['correctness'],0)
 
-    def test_batch_schema_sent_to_openrouter(self):
-        with patch('quality.llm_evaluator.requests.post',return_value=response('{}')) as post:
-            self.judge(BATCH_PROMPT,{})
-        body=post.call_args.kwargs['json']
-        self.assertEqual(body['response_format']['json_schema']['name'],'batch_assessment')
-        self.assertTrue(body['response_format']['json_schema']['strict'])
-        self.assertEqual(body['max_tokens'],8192)
+    def test_batch_max_tokens_sent_to_anthropic_judge(self):
+        from unittest.mock import Mock
+        ok = Mock(status_code=200)
+        ok.json.return_value = {'content': [{'type': 'text', 'text': '{}'}]}
+        judge = JsonJudge('anthropic', 'gemini-4-hydrogen', 'dummy', 'https://1gw.gwai.cloud/v1')
+        with patch('quality.llm_evaluator.requests.post', return_value=ok) as post:
+            judge(BATCH_PROMPT, {})
+        body = post.call_args.kwargs['json']
+        self.assertEqual(body['max_tokens'], 8192)
+        self.assertEqual(body['temperature'], 0)
 
     def test_disable_batch(self):
         with patch.dict('os.environ',{'QUALITY_BATCH_SIZE':'1'}), patch.object(JsonJudge,'__call__',side_effect=self.fake):

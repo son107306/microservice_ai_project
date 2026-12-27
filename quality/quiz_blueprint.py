@@ -1,9 +1,10 @@
 """Source-grounded quiz planning with bounded map/reduce requests."""
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, asdict
 import json
 from .difficulty_evaluator import difficulty_plan
 from .source_validator import SourceBlock, evidence_exists
-from .llm_evaluator import JudgeError
+from .llm_evaluator import JudgeError, judge_concurrency
 
 # Conservative heuristic, not a tokenizer or provider limit.
 PLAN_SOURCE_BYTES = 8000
@@ -236,12 +237,21 @@ def _reduce(candidates, count, difficulty, focus, custom_prompt, judge):
         raise JudgeError('Blueprint merge exceeds request budget; reduce custom prompt or scope')
     # Compress subgroups before a final merge; groups must shrink, or stop safely.
     mid = len(unique)//2
-    compressed = []
-    for group in (unique[:mid], unique[mid:]):
-        if len(group) <= 3:
-            compressed.extend(group)
-        else:
-            compressed.extend(_reduce(group, min(count,3), difficulty, focus, custom_prompt, judge))
+    subgroups = (unique[:mid], unique[mid:])
+    if judge_concurrency(judge) > 1 and all(len(group) > 3 for group in subgroups):
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            reduced = list(pool.map(
+                lambda group: _reduce(group, min(count, 3), difficulty, focus, custom_prompt, judge),
+                subgroups,
+            ))
+        compressed = [t for part in reduced for t in part]
+    else:
+        compressed = []
+        for group in subgroups:
+            if len(group) <= 3:
+                compressed.extend(group)
+            else:
+                compressed.extend(_reduce(group, min(count,3), difficulty, focus, custom_prompt, judge))
     if len(compressed) >= len(unique):
         raise JudgeError('Blueprint merge did not reduce candidates')
     return _reduce(compressed, count, difficulty, focus, custom_prompt, judge)
@@ -258,8 +268,18 @@ def create_blueprint(blocks, count, difficulty, focus, custom_prompt, judge):
             if not _too_large(exc):
                 raise
     if topics is None:
-        candidates = [t for group in _groups(blocks)
-                      for t in _map(group, count, difficulty, focus, custom_prompt, judge)]
+        groups = list(_groups(blocks))
+        workers = min(judge_concurrency(judge), len(groups))
+        if workers > 1:
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                mapped = list(pool.map(
+                    lambda group: _map(group, count, difficulty, focus, custom_prompt, judge),
+                    groups,
+                ))
+            candidates = [t for part in mapped for t in part]
+        else:
+            candidates = [t for group in groups
+                          for t in _map(group, count, difficulty, focus, custom_prompt, judge)]
         topics = _reduce(candidates, count, difficulty, focus, custom_prompt, judge)
         if not all(evidence_exists(blocks,t.block_id,t.quote) for t in topics):
             raise JudgeError('Merged blueprint evidence not in original source')

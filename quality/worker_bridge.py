@@ -24,8 +24,23 @@ def check_quality(payload, count, provider, context, adapter, max_rounds=2):
         # Include the known source block and remove duplicate windows.
         candidates = {b.id: b for b in candidates + [b for b in blocks if b.id == topic.block_id]}
         text = "\n\n".join(b.text for b in candidates.values())
-        request = (blueprint.custom_prompt + "\nSinh một câu khác tự chứa dữ kiện. "
-                   + "Không lặp lại câu cũ. Lỗi cần tránh: " + "; ".join(feedback)
+        if difficulty == "hard":
+            level_hint = (
+                " Với mức độ KHÓ (Bloom analyze/evaluate): đưa ra tình huống thực tế hoặc so sánh 2–3 "
+                "phương án/mô-đun/đặc tả cụ thể đòi hỏi phân tích đồng thời ít nhất 2 tiêu chí, chẩn đoán "
+                "tổ hợp lỗi hoặc chọn phương án duy nhất thỏa mãn toàn bộ ràng buộc trong nguồn (không chỉ "
+                "phân loại 1 khái niệm đơn lẻ, không tạo đánh đổi mơ hồ không xác định thứ hạng), và trong "
+                "explanation chứng minh rõ vì sao 3 phương án còn lại sai."
+            )
+        elif difficulty == "easy":
+            level_hint = (
+                " Với mức độ DỄ: hỏi trực tiếp định nghĩa, khái niệm hoặc đặc điểm cơ bản nêu "
+                "rõ trong nguồn (mức nhận biết/hiểu), không lồng tình huống vận dụng phức tạp."
+            )
+        else:
+            level_hint = ""
+        request = (blueprint.custom_prompt + "\nSinh một câu khác tự chứa dữ kiện." + level_hint
+                   + " Không lặp lại câu cũ. Lỗi cần tránh: " + "; ".join(feedback)
                    + "\nCâu cũ: " + old_question.question)
         options = dict(num_questions=1, difficulty=difficulty, focus_topics=topic.name,
                        custom_prompt=request, question_start=1, total_questions=1)

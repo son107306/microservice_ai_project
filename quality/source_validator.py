@@ -21,7 +21,10 @@ def make_blocks(text, size=3500, overlap=350):
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Source text is empty")
     if len(text) > MAX_SOURCE_CHARS:
-        raise ValueError("Source exceeds prototype limit; select a section explicitly")
+        raise ValueError(
+            "Nội dung tài liệu vượt quá giới hạn 120.000 ký tự; "
+            "vui lòng tách theo chương hoặc rút gọn tài liệu."
+        )
     if not 0 <= overlap < size:
         raise ValueError("Invalid block size/overlap")
     result = []

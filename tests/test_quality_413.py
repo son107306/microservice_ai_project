@@ -49,13 +49,13 @@ class LargeBlueprintTests(unittest.TestCase):
     def test_http_429_retries_then_success(self):
         busy=Mock(status_code=429,headers={'Retry-After':'3'})
         ok=Mock(status_code=200);ok.json.return_value={'choices':[{'message':{'content':'{"ok":true}'}}]}
-        judge=JsonJudge('openai_compatible','openai/gpt-oss-20b','dummy','https://api.groq.com/openai/v1')
+        judge=JsonJudge('openai_compatible','deepseek-chat','dummy','https://api.deepseek.com/v1')
         with patch('quality.llm_evaluator.requests.post',side_effect=[busy,ok]) as post, patch('quality.llm_evaluator.time.sleep') as sleep:
             self.assertEqual(judge('test',{}),{'ok':True});self.assertEqual(post.call_count,2);sleep.assert_called_once_with(3)
     def test_http_413_not_retried_unchanged(self):
         import requests
         r=Mock(status_code=413);r.raise_for_status.side_effect=requests.HTTPError(response=r)
-        judge=JsonJudge('openai_compatible','openai/gpt-oss-20b','dummy','https://api.groq.com/openai/v1')
+        judge=JsonJudge('openai_compatible','deepseek-chat','dummy','https://api.deepseek.com/v1')
         with patch('quality.llm_evaluator.requests.post',return_value=r) as post:
             with self.assertRaisesRegex(JudgeError,'HTTP 413'):judge('test',{})
             self.assertEqual(post.call_count,1)

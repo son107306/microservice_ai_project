@@ -1,11 +1,15 @@
+import logging
 import os
 import uuid
 from typing import Literal
 from fastapi import FastAPI, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from celery import Celery
+from shared.auth import get_optional_user
 from shared.database import get_db
-from shared.models import Job, Document, Quiz
+from shared.models import Job, Document, Quiz, User
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Quiz Job Service")
 
@@ -15,11 +19,19 @@ celery_app = Celery(
 )
 
 
+def _resolve_model_name(provider: str) -> str:
+    if provider == "deepseek":
+        return (os.getenv("DEEPSEEK_MODEL") or "deepseek-v4.1-flash-1017").strip()
+    if provider == "gemini":
+        return (os.getenv("GEMINI_MODEL") or "gemini-4-hydrogen").strip()
+    return "mock-llm"
+
+
 @app.post("/api/v1/jobs", status_code=202)
 def create_job(
     document_id: str,
-    provider: str = "mock",
-    model_name: str = "mock-llm",
+    provider: Literal["mock", "deepseek", "gemini"] = "mock",
+    model_name: str | None = None,
     question_count: int = 5,
     difficulty: Literal[
         "progressive", "easy", "medium", "hard"
@@ -35,7 +47,8 @@ def create_job(
         max_length=2000
     ),
 
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_optional_user),
 ):
 
     if not 1 <= question_count <= 50:
@@ -64,6 +77,14 @@ def create_job(
             detail="Không tìm thấy tài liệu"
         )
 
+    if doc.user_id is not None and (
+        current_user is None or doc.user_id != current_user.id
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Bạn không có quyền tạo câu hỏi từ tài liệu này"
+        )
+
 
     focus_topics = (
         focus_topics.strip() or None
@@ -78,11 +99,14 @@ def create_job(
     )
 
 
+    resolved_model = _resolve_model_name(provider)
+
     new_job = Job(
         document_id=doc_uuid,
+        user_id=current_user.id if current_user else doc.user_id,
         status="queued",
         provider=provider,
-        model_name=model_name,
+        model_name=resolved_model,
         question_count=question_count,
         difficulty=difficulty,
         focus_topics=focus_topics,
@@ -100,11 +124,10 @@ def create_job(
             args=[str(new_job.id)]
         )
 
-    except Exception as e:
+    except Exception:
+        logger.exception("Failed to enqueue job %s to RabbitMQ", new_job.id)
         new_job.status = "failed"
-        new_job.error_message = (
-            f"RabbitMQ Connection Error: {str(e)}"
-        )
+        new_job.error_message = "Hệ thống hàng đợi đang bận, vui lòng thử lại sau."
 
         db.commit()
 
@@ -122,7 +145,11 @@ def create_job(
     }
 
 @app.get("/api/v1/jobs/{job_id}")
-def get_job_status(job_id: str, db: Session = Depends(get_db)):
+def get_job_status(
+    job_id: str,
+    db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_optional_user),
+):
     try:
         job_uuid = uuid.UUID(job_id)
     except ValueError:
@@ -131,6 +158,11 @@ def get_job_status(job_id: str, db: Session = Depends(get_db)):
     job = db.query(Job).filter(Job.id == job_uuid).first()
     if not job:
         raise HTTPException(status_code=404, detail="Không tìm thấy Job")
+
+    if job.user_id is not None and (
+        current_user is None or job.user_id != current_user.id
+    ):
+        raise HTTPException(status_code=403, detail="Bạn không có quyền xem tiến trình Job này")
         
 
     response = {

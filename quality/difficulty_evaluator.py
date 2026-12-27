@@ -1,6 +1,7 @@
 """Predicted cognitive demand (not empirical item difficulty)."""
 LEVELS = ("easy", "medium", "hard")
 BLOOM = ("remember", "understand", "apply", "analyze", "evaluate", "create")
+HIGHER_ORDER_BLOOM = ("analyze", "evaluate", "create")
 
 
 def difficulty_plan(count, difficulty):
@@ -23,3 +24,14 @@ def difficulty_rating(expected, actual):
         return 0
     distance = abs(LEVELS.index(expected) - LEVELS.index(actual))
     return (4, 2, 0)[distance]
+
+
+def difficulty_satisfied(expected, actual, bloom_level):
+    """Accept exact match, or conceptual hard items already certified as higher-order Bloom."""
+    if actual == expected:
+        return True
+    return (
+        expected == "hard"
+        and actual == "medium"
+        and bloom_level in HIGHER_ORDER_BLOOM
+    )
