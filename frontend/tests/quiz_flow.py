@@ -89,7 +89,7 @@ def run(browser, width):
     assert loc(".kicker").inner_text().startswith("Câu 8")
     page.evaluate("window.print=()=>{window.printed=true}")
     for mode in ["first-child","last-child"]:
-        click(".actions .btn")
+        page.get_by_role("button", name="Xuất PDF", exact=True).click()
         page.evaluate('window.printed=false')
         click("dialog .dialog-actions button:"+mode)
         page.wait_for_function("window.printed")

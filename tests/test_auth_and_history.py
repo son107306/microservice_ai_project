@@ -541,6 +541,34 @@ class WorkerIdempotencyAndSafetyTests(unittest.TestCase):
         with self.assertRaises(json.JSONDecodeError):
             _parse_json_object('{"ok": true} trailing non-json text')
 
+    def test_prompt_balances_answer_slots_across_parallel_single_question_calls(self):
+        from collections import Counter
+        from llm_adapter import MultiLLMAdapter
+
+        adapter = MultiLLMAdapter(provider="mock")
+        # 5 parallel single-question topic calls must span all 4 letters A/B/C/D
+        assigned_5 = []
+        for pos in range(1, 6):
+            prompt = adapter._build_prompt(
+                text=f"Nội dung chủ đề {pos}",
+                num_questions=1,
+                difficulty="progressive",
+                question_start=pos,
+                total_questions=5,
+            )
+            letter = MultiLLMAdapter._target_answer_letter(pos, 5)
+            assigned_5.append(letter)
+            self.assertIn(f"Câu {pos}/5: đặt đáp án đúng ở phương án {letter}", prompt)
+            self.assertIn(f'"correct_answer": "{letter}"', prompt)
+        self.assertEqual(set(assigned_5), {"A", "B", "C", "D"})
+
+        # 20-question quiz must distribute A/B/C/D exactly 5 times each
+        counts_20 = Counter(
+            MultiLLMAdapter._target_answer_letter(pos, 20)
+            for pos in range(1, 21)
+        )
+        self.assertEqual(dict(counts_20), {"A": 5, "B": 5, "C": 5, "D": 5})
+
 
 if __name__ == "__main__":
     unittest.main()

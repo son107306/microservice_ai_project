@@ -227,6 +227,30 @@ class MultiLLMAdapter:
     # 5. PROMPT
     # ========================================================
 
+    _ANSWER_PATTERNS = (
+        ("B", "D", "A", "C"),
+        ("C", "A", "D", "B"),
+        ("D", "C", "B", "A"),
+        ("A", "B", "C", "D"),
+    )
+
+    @classmethod
+    def _target_answer_letter(
+        cls,
+        position: int,
+        total: int,
+        seed_text: str = "",
+    ) -> str:
+        """Phan bo vi tri dap an dung A/B/C/D can bang theo thu tu cau hoi."""
+        if total == 1 and seed_text:
+            digest = hashlib.sha256(
+                seed_text.encode("utf-8", errors="ignore")
+            ).digest()
+            return ("A", "B", "C", "D")[digest[0] % 4]
+        block = ((position - 1) // 4) % len(cls._ANSWER_PATTERNS)
+        offset = (position - 1) % 4
+        return cls._ANSWER_PATTERNS[block][offset]
+
     def _build_prompt(
         self,
         text: str,
@@ -291,6 +315,26 @@ class MultiLLMAdapter:
                 f"{level_names[difficulty]}."
             )
 
+        target_slots = [
+            (
+                position,
+                self._target_answer_letter(
+                    position,
+                    total,
+                    seed_text=f"{focus_topics or ''}:{text[:200]}",
+                ),
+            )
+            for position in range(
+                question_start,
+                question_start + num_questions,
+            )
+        ]
+        answer_slot_instruction = "\n".join(
+            f"- Câu {pos}/{total}: đặt đáp án đúng ở phương án {letter}"
+            for pos, letter in target_slots
+        )
+        sample_answer_letter = target_slots[0][1]
+
         focus_instruction = (
             focus_topics.strip()
             if focus_topics and focus_topics.strip()
@@ -314,6 +358,9 @@ dựa trên nội dung tài liệu được cung cấp.
 CẤU HÌNH ĐỘ KHÓ:
 {difficulty_instruction}
 
+PHÂN BỔ VỊ TRÍ ĐÁP ÁN ĐÚNG (BẮT BUỘC TUÂN THỦ):
+{answer_slot_instruction}
+
 CHỦ ĐỀ CẦN ƯU TIÊN:
 {focus_instruction}
 
@@ -327,8 +374,8 @@ QUY TẮC BẮT BUỘC:
 4. Không tạo câu hỏi trùng lặp.
 5. Mỗi câu có chính xác 4 lựa chọn A, B, C, D.
 6. Chỉ có duy nhất một đáp án đúng hoàn toàn; kiểm tra lại từng lựa chọn để chắc chắn 3 phương án nhiễu đều sai rõ ràng theo tài liệu.
-7. correct_answer phải là A, B, C hoặc D.
-8. Trong explanation, giải thích ngắn gọn vì sao đáp án đúng chính xác theo tài liệu và vì sao các phương án còn lại sai.
+7. Đặt nội dung đáp án đúng vào đúng chữ cái phương án đã chỉ định tại mục PHÂN BỔ VỊ TRÍ ĐÁP ÁN ĐÚNG và đặt correct_answer khớp đúng chữ cái đó (A, B, C hoặc D).
+8. Trong explanation, giải thích ngắn gọn vì sao đáp án đúng chính xác theo tài liệu và vì sao các phương án còn lại sai, dùng nhất quán đúng chữ cái A/B/C/D của từng phương án.
 9. Tuân thủ nghiêm ngặt cấu hình độ khó ở mục CẤU HÌNH ĐỘ KHÓ cho từng vị trí câu hỏi.
 10. Chỉ trả về JSON hợp lệ theo cấu trúc bên dưới.
 11. Nếu chủ đề ưu tiên không có trong đoạn tài liệu,
@@ -350,7 +397,7 @@ CẤU TRÚC JSON:
                 "C. Lựa chọn thứ ba",
                 "D. Lựa chọn thứ tư"
             ],
-            "correct_answer": "A",
+            "correct_answer": "{sample_answer_letter}",
             "explanation": "Lời giải chi tiết"
         }}
     ]
